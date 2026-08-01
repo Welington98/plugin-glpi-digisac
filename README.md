@@ -42,6 +42,8 @@ Os testes em `tests/Unit/` cobrem apenas lógica pura (normalização de telefon
 
 Veja `setup.php`/`hook.php` para os pontos de entrada do plugin e `src/` para a implementação (cliente REST do Digisac, tratamento de webhook, sincronização de tickets/contatos, aba de conversa).
 
+Diagrama de arquitetura, modelo de dados e fluxo completo em [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
 ## Licença
 
 GPL-3.0-or-later.
