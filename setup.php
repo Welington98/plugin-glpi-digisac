@@ -12,8 +12,12 @@
  * -------------------------------------------------------------------------
  */
 
+use GlpiPlugin\Digisac\Config;
+use GlpiPlugin\Digisac\Contact;
 use GlpiPlugin\Digisac\Conversation;
+use GlpiPlugin\Digisac\Message;
 use GlpiPlugin\Digisac\Sync\OutboundNotifier;
+use Glpi\Plugin\Hooks;
 
 define('PLUGIN_DIGISAC_VERSION', '0.2.0');
 define('PLUGIN_DIGISAC_MIN_GLPI', '11.0.0');
@@ -64,6 +68,12 @@ function plugin_init_digisac()
     );
 
     Plugin::registerClass(Conversation::class, ['addtabon' => ['Ticket']]);
+    Plugin::registerClass(Config::class, ['addtabon' => ['Profile']]);
+
+    // Admin-facing "activity" views: message log (with failed-send status)
+    // and matched-contact list (where per-contact entity/category overrides
+    // are set via the native massive-action "Update").
+    $PLUGIN_HOOKS[Hooks::MENU_TOADD]['digisac'] = ['tools' => [Message::class, Contact::class]];
 }
 
 /**

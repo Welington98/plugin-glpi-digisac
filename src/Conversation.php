@@ -70,7 +70,7 @@ class Conversation extends CommonDBTM
         return null;
     }
 
-    public static function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
+    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
         if ($item::class !== Ticket::class || !$item->canViewItem()) {
             return '';

@@ -30,6 +30,7 @@ function plugin_digisac_install()
             `is_recursive` tinyint NOT NULL DEFAULT 0,
             `api_base_url` varchar(255) DEFAULT NULL,
             `api_token` text DEFAULT NULL,
+            `service_id` varchar(64) DEFAULT NULL,
             `webhook_secret` text DEFAULT NULL,
             `default_entities_id` int {$default_key_sign} NOT NULL DEFAULT 0,
             `default_itilcategories_id` int {$default_key_sign} NOT NULL DEFAULT 0,
@@ -40,20 +41,44 @@ function plugin_digisac_install()
             `notify_on_followup` tinyint NOT NULL DEFAULT 1,
             `notify_on_solve` tinyint NOT NULL DEFAULT 1,
             `is_active` tinyint NOT NULL DEFAULT 0,
-            `outbound_mode` varchar(20) NOT NULL DEFAULT 'hooks',
+            `inbound_enabled` tinyint NOT NULL DEFAULT 1,
+            `outbound_mode` varchar(20) NOT NULL DEFAULT 'notification',
             `date_creation` timestamp NULL DEFAULT NULL,
             `date_mod` timestamp NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
             KEY `entities_id` (`entities_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation} ROW_FORMAT=DYNAMIC";
         $DB->doQuery($query) or die($DB->error());
-    } elseif (!$DB->fieldExists('glpi_plugin_digisac_configs', 'outbound_mode')) {
+    } else {
         // Upgrade path for installs predating the outbound_mode toggle.
-        $migration->addField(
-            'glpi_plugin_digisac_configs',
-            'outbound_mode',
-            "varchar(20) NOT NULL DEFAULT 'hooks'"
-        );
+        if (!$DB->fieldExists('glpi_plugin_digisac_configs', 'outbound_mode')) {
+            $migration->addField(
+                'glpi_plugin_digisac_configs',
+                'outbound_mode',
+                "varchar(20) NOT NULL DEFAULT 'hooks'"
+            );
+        }
+        // Upgrade path for installs predating the "receive messages" toggle
+        // (default enabled, matching the always-on behavior before this
+        // field existed).
+        if (!$DB->fieldExists('glpi_plugin_digisac_configs', 'inbound_enabled')) {
+            $migration->addField(
+                'glpi_plugin_digisac_configs',
+                'inbound_enabled',
+                "tinyint NOT NULL DEFAULT 1"
+            );
+        }
+        // Upgrade path for installs predating the service_id field, needed
+        // to search contacts by phone number and to send messages by phone
+        // number (Digisac's API scopes both to a specific WhatsApp
+        // connection - see DigisacClient::findContactByPhone()).
+        if (!$DB->fieldExists('glpi_plugin_digisac_configs', 'service_id')) {
+            $migration->addField(
+                'glpi_plugin_digisac_configs',
+                'service_id',
+                'varchar(64) DEFAULT NULL'
+            );
+        }
     }
 
     if (!$DB->tableExists('glpi_plugin_digisac_conversations')) {
@@ -107,15 +132,37 @@ function plugin_digisac_install()
             `email` varchar(255) DEFAULT NULL,
             `users_id` int {$default_key_sign} NOT NULL DEFAULT 0,
             `match_method` varchar(20) NOT NULL DEFAULT 'none',
+            `entities_id_override` int {$default_key_sign} DEFAULT NULL,
+            `itilcategories_id_override` int {$default_key_sign} DEFAULT NULL,
             `date_creation` timestamp NULL DEFAULT NULL,
             `date_mod` timestamp NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
             UNIQUE KEY `digisac_contact_id` (`digisac_contact_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation} ROW_FORMAT=DYNAMIC";
         $DB->doQuery($query) or die($DB->error());
+    } else {
+        // Upgrade path for installs predating per-contact entity/category overrides.
+        if (!$DB->fieldExists('glpi_plugin_digisac_contacts', 'entities_id_override')) {
+            $migration->addField(
+                'glpi_plugin_digisac_contacts',
+                'entities_id_override',
+                "int {$default_key_sign} DEFAULT NULL",
+                ['null' => true]
+            );
+        }
+        if (!$DB->fieldExists('glpi_plugin_digisac_contacts', 'itilcategories_id_override')) {
+            $migration->addField(
+                'glpi_plugin_digisac_contacts',
+                'itilcategories_id_override',
+                "int {$default_key_sign} DEFAULT NULL",
+                ['null' => true]
+            );
+        }
     }
 
-    ProfileRight::addProfileRights(['plugin_digisac_config']);
+    if (!countElementsInTable('glpi_profilerights', ['name' => 'plugin_digisac_config'])) {
+        ProfileRight::addProfileRights(['plugin_digisac_config']);
+    }
 
     CronTask::register(
         RetrySender::class,
@@ -127,9 +174,99 @@ function plugin_digisac_install()
         ]
     );
 
+    // Required for the native "notification" outbound mode: without this,
+    // NotificationEventAbstract::raise() bails out on its very first check
+    // ($CFG_GLPI['notifications_digisac']) and the mode never fires, even
+    // though it's registered - see src/Legacy/notification_event_digisac.php.
+    Config::setConfigurationValues('core', ['notifications_digisac' => 1]);
+
+    // Also required for that same mode: GLPI only raises a mode for a
+    // Ticket event when a Notification + NotificationTemplate actually
+    // uses it (Setup > Notifications) - registering the mode alone isn't
+    // enough. Admins can freely edit wording/targets afterward from there.
+    plugin_digisac_createNotificationTemplates();
+
     $migration->executeMigration();
 
     return true;
+}
+
+/**
+ * Seeds the Notification / NotificationTemplate rows that make the
+ * "digisac" native notification mode actually fire for Ticket
+ * created / followup added / solved / closed events. Idempotent: skips
+ * entirely if any digisac-mode notification already exists.
+ */
+function plugin_digisac_createNotificationTemplates()
+{
+    if (countElementsInTable('glpi_notifications_notificationtemplates', ['mode' => 'digisac'])) {
+        return;
+    }
+
+    $templates = [
+        'new'          => [
+            'name'         => 'Digisac: novo chamado',
+            'subject'      => __('Ticket ##ticket.id## created', 'digisac'),
+            'content_text' => "##ticket.title##\n\n##ticket.content##\n\n" . __('Track it at:', 'digisac') . " ##ticket.url##",
+        ],
+        'add_followup' => [
+            'name'         => 'Digisac: novo acompanhamento',
+            'subject'      => __('New followup on ticket ##ticket.id##', 'digisac'),
+            'content_text' => "##FOREACHfollowups####followup.description##\n##ENDFOREACHfollowups##\n\n"
+                . __('Track it at:', 'digisac') . " ##ticket.url##",
+        ],
+        'solved'       => [
+            'name'         => 'Digisac: chamado solucionado',
+            'subject'      => __('Ticket ##ticket.id## solved', 'digisac'),
+            'content_text' => "##ticket.solution.description##",
+        ],
+        'closed'       => [
+            'name'         => 'Digisac: chamado encerrado',
+            'subject'      => __('Ticket ##ticket.id## closed', 'digisac'),
+            'content_text' => __('Thank you for using our support.', 'digisac'),
+        ],
+    ];
+
+    foreach ($templates as $event => $tpl) {
+        $template = new NotificationTemplate();
+        $templatesId = $template->add([
+            'name'     => $tpl['name'],
+            'itemtype' => 'Ticket',
+        ]);
+
+        $translation = new NotificationTemplateTranslation();
+        $translation->add([
+            'notificationtemplates_id' => $templatesId,
+            'language'                 => '',
+            'subject'                  => $tpl['subject'],
+            'content_text'             => $tpl['content_text'],
+            'content_html'             => '',
+        ]);
+
+        $notification = new Notification();
+        $notificationsId = $notification->add([
+            'name'         => $tpl['name'],
+            'itemtype'     => 'Ticket',
+            'event'        => $event,
+            'entities_id'  => 0,
+            'is_recursive' => 1,
+            'is_active'    => 1,
+        ]);
+
+        $target = new NotificationTarget();
+        $target->add([
+            'items_id'         => Notification::AUTHOR,
+            'type'             => Notification::USER_TYPE,
+            'notifications_id' => $notificationsId,
+        ]);
+
+        $link = new Notification_NotificationTemplate();
+        $link->add([
+            'notifications_id'         => $notificationsId,
+            'notificationtemplates_id' => $templatesId,
+            'mode'                     => 'digisac',
+        ]);
+    }
 }
 
 /**
@@ -158,6 +295,28 @@ function plugin_digisac_uninstall()
 
     $cron = new CronTask();
     $cron->deleteByCriteria(['itemtype' => RetrySender::class]);
+
+    $config = new Config();
+    $config->deleteConfigurationValues('core', ['notifications_digisac']);
+
+    $notificationIds = [];
+    $templateIds = [];
+    $iterator = $DB->request([
+        'SELECT' => ['notifications_id', 'notificationtemplates_id'],
+        'FROM'   => 'glpi_notifications_notificationtemplates',
+        'WHERE'  => ['mode' => 'digisac'],
+    ]);
+    foreach ($iterator as $row) {
+        $notificationIds[] = $row['notifications_id'];
+        $templateIds[] = $row['notificationtemplates_id'];
+    }
+    if ($notificationIds !== []) {
+        $DB->delete('glpi_notificationtargets', ['notifications_id' => $notificationIds]);
+        $DB->delete('glpi_notifications_notificationtemplates', ['mode' => 'digisac']);
+        $DB->delete('glpi_notificationtemplatetranslations', ['notificationtemplates_id' => $templateIds]);
+        $DB->delete('glpi_notificationtemplates', ['id' => $templateIds]);
+        $DB->delete('glpi_notifications', ['id' => $notificationIds]);
+    }
 
     return true;
 }

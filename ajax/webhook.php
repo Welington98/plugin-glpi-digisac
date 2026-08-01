@@ -40,6 +40,14 @@ if (strlen($rawBody) > PLUGIN_DIGISAC_WEBHOOK_MAX_BODY_BYTES) {
 
 $config = Config::getConfig();
 
+if (empty($config['inbound_enabled'])) {
+    // The plugin is configured to only send outbound notifications; ignore
+    // inbound events silently so Digisac doesn't see an error/retry.
+    http_response_code(200);
+    echo json_encode(['message' => 'ok']);
+    exit;
+}
+
 $controller = new WebhookController(
     new PayloadValidator($config['webhook_secret'] ?? ''),
     new MessageCreatedHandler(new TicketCreator(new ContactMatcher())),

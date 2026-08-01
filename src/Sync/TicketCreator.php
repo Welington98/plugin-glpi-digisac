@@ -87,14 +87,21 @@ class TicketCreator
                 ?? (($normalized['phone'] ?? 'unknown') . '@digisac.invalid');
         }
 
+        // Entity resolution, highest priority first: (1) a per-contact
+        // override set by an admin via front/contact.php, (2) the matched
+        // GLPI user's own default entity (when the contact matched an
+        // existing user), (3) the plugin's global default.
+        $entitiesId = $match['entities_id_override'] ?? $match['users_entities_id'] ?? $config['default_entities_id'];
+        $itilcategoriesId = $match['itilcategories_id_override'] ?? $config['default_itilcategories_id'];
+
         self::$creating = true;
 
         $ticket = new Ticket();
         $ticketsId = $ticket->add([
             'name'              => mb_strimwidth($normalized['text'], 0, 100, '...'),
             'content'           => $normalized['text'],
-            'entities_id'       => $config['default_entities_id'],
-            'itilcategories_id' => $config['default_itilcategories_id'],
+            'entities_id'       => $entitiesId,
+            'itilcategories_id' => $itilcategoriesId,
             'type'              => $config['default_type'],
             '_actors'           => ['requester' => [$requesterActor]],
         ]);
@@ -110,7 +117,7 @@ class TicketCreator
             'contact_name'          => $normalized['contact_name'] ?? null,
             'users_id'              => $match['users_id'],
             'status'                => Conversation::STATUS_OPEN,
-            'entities_id'           => $config['default_entities_id'],
+            'entities_id'           => $entitiesId,
             'last_message_at'       => date('Y-m-d H:i:s'),
         ]);
 

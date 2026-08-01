@@ -66,7 +66,12 @@ class OutboundNotifier
             return;
         }
 
-        $conversation = Conversation::getByTicketId((int) $item->fields['items_id']);
+        $ticket = new Ticket();
+        if (!$ticket->getFromDB((int) $item->fields['items_id'])) {
+            return;
+        }
+
+        $conversation = self::ensureConversationForTicket($ticket, $config);
         if ($conversation === null) {
             return;
         }
@@ -94,7 +99,7 @@ class OutboundNotifier
             return;
         }
 
-        $conversation = Conversation::getByTicketId((int) $item->getID());
+        $conversation = self::ensureConversationForTicket($item, $config);
         if ($conversation === null) {
             return;
         }
@@ -113,11 +118,17 @@ class OutboundNotifier
     }
 
     /**
-     * Find or lazily create the Digisac conversation link for a ticket
-     * created directly in GLPI (not originated from a Digisac message),
-     * by matching the requester's phone number against Digisac contacts.
+     * Find the Digisac conversation already linked to this ticket, or -
+     * for a ticket with no such link (created directly in GLPI, or whose
+     * conversation was never established on creation) - lazily create one
+     * by matching the requester's own phone/mobile number against Digisac
+     * contacts. Used by all three outbound events (create/followup/solve)
+     * so none of them silently skip notifying when there's no prior
+     * inbound message. Public: also called by
+     * PluginDigisacNotificationEventDigisac::send() (the native GLPI
+     * notification queue mode - src/Legacy/notification_event_digisac.php).
      */
-    private static function ensureConversationForTicket(Ticket $item, array $config): ?array
+    public static function ensureConversationForTicket(Ticket $item, array $config): ?array
     {
         $existing = Conversation::getByTicketId((int) $item->getID());
         if ($existing !== null) {
@@ -139,37 +150,42 @@ class OutboundNotifier
             return null;
         }
 
-        $phone = $user->fields['mobile'] ?: $user->fields['phone'];
-        if (empty($phone)) {
+        $phone = $user->fields['mobile'] ?: $user->fields['phone'] ?: $user->fields['phone2'];
+        if (empty($phone) || empty($config['service_id'])) {
             return null;
         }
 
         try {
             $client = self::getClient($config);
-            $contact = $client->findContactByPhone(PhoneNumber::normalize($phone));
+            $contact = $client->findContactByPhone(PhoneNumber::normalize($phone), $config['service_id']);
         } catch (DigisacApiException $e) {
             Toolbox::logInFile('digisac', 'Outbound: failed to look up Digisac contact: ' . $e->getMessage() . "\n");
             return null;
         }
 
-        if ($contact === null || empty($contact['id'])) {
-            return null;
-        }
+        // No existing Digisac contact for this number (it has never
+        // messaged this connection before) - still track a Conversation so
+        // sendToConversation() can send by phone number/serviceId directly
+        // (see DigisacClient::sendTextMessageToNumber()) instead of giving up.
+        $contactId = ($contact !== null && !empty($contact['id'])) ? $contact['id'] : null;
 
         $conversationEntity = new Conversation();
         $conversationId = $conversationEntity->add([
-            'tickets_id'         => $item->getID(),
-            'digisac_contact_id' => $contact['id'],
-            'phone_number'       => PhoneNumber::normalize($phone),
-            'contact_name'       => $user->getName(),
-            'users_id'           => (int) $user->getID(),
-            'status'             => Conversation::STATUS_OPEN,
-            'entities_id'        => $item->fields['entities_id'],
+            'tickets_id'            => $item->getID(),
+            'digisac_contact_id'    => $contactId,
+            'digisac_connection_id' => $config['service_id'],
+            'phone_number'          => PhoneNumber::normalize($phone),
+            'contact_name'          => $user->getName(),
+            'users_id'              => (int) $user->getID(),
+            'status'                => Conversation::STATUS_OPEN,
+            'entities_id'           => $item->fields['entities_id'],
         ]);
 
         return Conversation::getByTicketId((int) $item->getID()) ?? [
-            'id'                 => $conversationId,
-            'digisac_contact_id' => $contact['id'],
+            'id'                    => $conversationId,
+            'digisac_contact_id'    => $contactId,
+            'digisac_connection_id' => $config['service_id'],
+            'phone_number'          => PhoneNumber::normalize($phone),
         ];
     }
 
@@ -189,7 +205,15 @@ class OutboundNotifier
 
         try {
             $client = self::getClient($config);
-            $response = $client->sendTextMessage($conversation['digisac_contact_id'], $text);
+            if (!empty($conversation['digisac_contact_id'])) {
+                $response = $client->sendTextMessage($conversation['digisac_contact_id'], $text);
+            } else {
+                $response = $client->sendTextMessageToNumber(
+                    $conversation['digisac_connection_id'] ?? $config['service_id'],
+                    $conversation['phone_number'],
+                    $text
+                );
+            }
         } catch (DigisacApiException $e) {
             Toolbox::logInFile('digisac', 'Outbound: failed to send Digisac message: ' . $e->getMessage() . "\n");
             $status = Message::STATUS_FAILED;

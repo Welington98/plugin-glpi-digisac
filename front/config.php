@@ -20,7 +20,14 @@ Html::header(
 if (isset($_POST['update'])) {
     $config = new Config();
     $input = $_POST;
+    if (empty($input['api_token'])) {
+        // Password-style field is always rendered blank ("Leave empty to
+        // keep current value"); don't let an empty submit wipe the stored
+        // token on every unrelated settings save.
+        unset($input['api_token']);
+    }
     $input['is_active'] = isset($_POST['is_active']) ? 1 : 0;
+    $input['inbound_enabled'] = isset($_POST['inbound_enabled']) ? 1 : 0;
     $input['auto_create_user'] = isset($_POST['auto_create_user']) ? 1 : 0;
     $input['notify_on_create'] = isset($_POST['notify_on_create']) ? 1 : 0;
     $input['notify_on_followup'] = isset($_POST['notify_on_followup']) ? 1 : 0;
@@ -40,12 +47,23 @@ $config = Config::getConfig();
 $webhook_url = trim($CFG_GLPI['url_base'] ?? '', '/') . '/plugins/digisac/ajax/webhook.php';
 
 echo "<div class='center'>";
-echo "<form name='form' method='post' action='" . $_SERVER['PHP_SELF'] . "'>";
+// $_SERVER['PHP_SELF'] resolves to the wrong path under GLPI 11's
+// Symfony-based routing (legacy front files are require()'d dynamically,
+// not executed as the literal requested script), which silently posted
+// this form to "/" instead of back to this page. Use a fixed, known-good
+// path instead.
+echo "<form name='form' method='post' action='/plugins/digisac/front/config.php'>";
 echo "<table class='tab_cadre_fixe'>";
 echo "<tr><th colspan='2'>" . __('Digisac configuration', 'digisac') . "</th></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Active', 'digisac') . "</td><td>";
 Html::showCheckbox(['name' => 'is_active', 'checked' => (bool) $config['is_active']]);
+echo "</td></tr>";
+
+echo "<tr class='tab_bg_1'><td>" . __('Receive and process incoming messages', 'digisac') . "</td><td>";
+Html::showCheckbox(['name' => 'inbound_enabled', 'checked' => (bool) $config['inbound_enabled']]);
+$inboundHint = __('Turn off to use this plugin only to send GLPI notifications via WhatsApp, without creating tickets from incoming messages.', 'digisac');
+echo "<p class='b'>{$inboundHint}</p>";
 echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Digisac API base URL', 'digisac') . "</td><td>";
@@ -55,6 +73,12 @@ echo "</td></tr>";
 echo "<tr class='tab_bg_1'><td>" . __('API token', 'digisac') . "</td><td>";
 echo Html::input('api_token', ['type' => 'password', 'value' => '', 'size' => 60,
     'placeholder' => empty($config['api_token']) ? '' : __('Leave empty to keep current value', 'digisac')]);
+echo "</td></tr>";
+
+echo "<tr class='tab_bg_1'><td>" . __('Digisac connection (service) ID', 'digisac') . "</td><td>";
+echo Html::input('service_id', ['value' => $config['service_id'], 'size' => 60]);
+$serviceIdHint = __('Required to look up contacts by phone number and to send messages. Found in Digisac under the WhatsApp connection/channel settings.', 'digisac');
+echo "<p class='b'>{$serviceIdHint}</p>";
 echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Webhook secret', 'digisac') . "</td><td>";
