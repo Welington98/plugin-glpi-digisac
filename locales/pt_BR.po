@@ -89,3 +89,15 @@ msgstr "Seu chamado #%d foi resolvido."
 
 msgid "Digisac plugin is not configured yet."
 msgstr "O plugin Digisac ainda não foi configurado."
+
+msgid "Digisac API base URL must be a public, resolvable HTTPS address."
+msgstr "A URL base da API do Digisac deve ser um endereço HTTPS público e resolvível."
+
+msgid "Outbound sending mechanism"
+msgstr "Mecanismo de envio de saída"
+
+msgid "Direct hooks (default, already validated)"
+msgstr "Hooks diretos (padrão, já validado)"
+
+msgid "Native GLPI notification mode (experimental)"
+msgstr "Modo de notificação nativo do GLPI (experimental)"

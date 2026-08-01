@@ -16,7 +16,8 @@ class WebhookController
     public function __construct(
         private PayloadValidator $validator,
         private MessageCreatedHandler $messageCreatedHandler,
-        private ConversationClosedHandler $conversationClosedHandler
+        private ConversationClosedHandler $conversationClosedHandler,
+        private RateLimiter $rateLimiter
     ) {
     }
 
@@ -24,11 +25,17 @@ class WebhookController
      * @param string   $rawBody Raw HTTP request body
      * @param array    $headers Request headers (lower-cased keys)
      * @param array    $query   Query string parameters
+     * @param string   $clientIp Remote address, used as the rate-limit key
      *
      * @return array{status:int, body:string}
      */
-    public function handle(string $rawBody, array $headers, array $query): array
+    public function handle(string $rawBody, array $headers, array $query, string $clientIp): array
     {
+        if (!$this->rateLimiter->allow($clientIp)) {
+            Toolbox::logInFile('digisac', "Webhook rejected: rate limit exceeded for {$clientIp}\n");
+            return ['status' => 429, 'body' => 'too many requests'];
+        }
+
         $bearer = null;
         if (isset($headers['authorization']) && str_starts_with($headers['authorization'], 'Bearer ')) {
             $bearer = substr($headers['authorization'], 7);

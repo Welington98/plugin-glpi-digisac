@@ -15,7 +15,7 @@
 use GlpiPlugin\Digisac\Conversation;
 use GlpiPlugin\Digisac\Sync\OutboundNotifier;
 
-define('PLUGIN_DIGISAC_VERSION', '0.1.0');
+define('PLUGIN_DIGISAC_VERSION', '0.2.0');
 define('PLUGIN_DIGISAC_MIN_GLPI', '11.0.0');
 define('PLUGIN_DIGISAC_MAX_GLPI', '11.99.99');
 
@@ -38,10 +38,9 @@ function plugin_init_digisac()
     $PLUGIN_HOOKS['add_css']['digisac'] = ['public/digisac.css'];
     $PLUGIN_HOOKS['add_javascript']['digisac'] = ['public/digisac.js'];
 
-    // Outbound flow (GLPI -> Digisac): direct hooks fallback.
-    // NOTE: a custom Notification mode (NotificationTargetDigisac) is the
-    // preferred, more idiomatic path but its registration API needs to be
-    // validated against a real GLPI 11 core before being wired here.
+    // Outbound flow (GLPI -> Digisac), "hooks" mode (default - see
+    // Config::getConfig()['outbound_mode']). OutboundNotifier itself checks
+    // outbound_mode and stands down when 'notification' mode is selected.
     $PLUGIN_HOOKS['item_add']['digisac'] = [
         'Ticket'         => [OutboundNotifier::class, 'onTicketAdd'],
         'ITILFollowup'   => [OutboundNotifier::class, 'onFollowupAdd'],
@@ -49,6 +48,20 @@ function plugin_init_digisac()
     $PLUGIN_HOOKS['item_update']['digisac'] = [
         'Ticket' => [OutboundNotifier::class, 'onTicketUpdate'],
     ];
+
+    // Outbound flow, "notification" mode (experimental, opt-in): registers
+    // a "WhatsApp (Digisac)" mode selectable from GLPI's native Setup >
+    // Notifications screen. Loaded lazily (not via composer autoload) so
+    // NotificationInterface/NotificationEventAbstract are guaranteed to
+    // already exist - see src/Legacy/notification_event_digisac.php.
+    if (!class_exists('PluginDigisacNotificationEventDigisac')) {
+        require_once __DIR__ . '/src/Legacy/notification_event_digisac.php';
+    }
+    Notification_NotificationTemplate::registerMode(
+        'digisac',
+        __('WhatsApp (Digisac)', 'digisac'),
+        'digisac'
+    );
 
     Plugin::registerClass(Conversation::class, ['addtabon' => ['Ticket']]);
 }

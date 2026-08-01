@@ -4,6 +4,8 @@ namespace GlpiPlugin\Digisac;
 
 use CommonDBTM;
 use GlpiPlugin\Digisac\Util\Secret;
+use GlpiPlugin\Digisac\Util\UrlValidator;
+use Session;
 
 /**
  * Digisac plugin configuration (connection settings, default entity /
@@ -70,16 +72,37 @@ class Config extends CommonDBTM
             'notify_on_followup'          => 1,
             'notify_on_solve'             => 1,
             'is_active'                   => 0,
+            'outbound_mode'               => 'hooks',
         ];
     }
 
+    /**
+     * @return array|false false aborts the add/update (e.g. unsafe URL).
+     */
     public function prepareInputForAdd($input)
     {
-        return $this->encryptSecrets($input);
+        return $this->prepareInput($input);
     }
 
+    /**
+     * @return array|false false aborts the add/update (e.g. unsafe URL).
+     */
     public function prepareInputForUpdate($input)
     {
+        return $this->prepareInput($input);
+    }
+
+    private function prepareInput(array $input): array|false
+    {
+        if (!empty($input['api_base_url']) && !UrlValidator::isSafeHttpsUrl($input['api_base_url'])) {
+            Session::addMessageAfterRedirect(
+                __('Digisac API base URL must be a public, resolvable HTTPS address.', 'digisac'),
+                false,
+                ERROR
+            );
+            return false;
+        }
+
         return $this->encryptSecrets($input);
     }
 

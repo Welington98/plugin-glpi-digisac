@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<ruleset name="glpi-digisac">
+    <description>Coding standard for the Digisac GLPI plugin.</description>
+
+    <arg name="basepath" value="."/>
+    <arg name="colors"/>
+    <arg value="p"/>
+
+    <file>src</file>
+    <file>front</file>
+    <file>ajax</file>
+    <file>setup.php</file>
+    <file>hook.php</file>
+
+    <rule ref="PSR12">
+        <!--
+            src/Legacy/notification_event_digisac.php intentionally declares
+            two classes in the global namespace, in a single file: GLPI core
+            requires that exact legacy naming/namespacing convention to
+            resolve a plugin's custom notification mode classes (see the
+            file's own docblock). PSR-12 doesn't apply there by design.
+        -->
+        <exclude-pattern>src/Legacy/*</exclude-pattern>
+    </rule>
+</ruleset>

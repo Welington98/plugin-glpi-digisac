@@ -87,3 +87,15 @@ msgstr ""
 
 msgid "Digisac plugin is not configured yet."
 msgstr ""
+
+msgid "Digisac API base URL must be a public, resolvable HTTPS address."
+msgstr ""
+
+msgid "Outbound sending mechanism"
+msgstr ""
+
+msgid "Direct hooks (default, already validated)"
+msgstr ""
+
+msgid "Native GLPI notification mode (experimental)"
+msgstr ""

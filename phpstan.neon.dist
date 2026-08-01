@@ -1,0 +1,16 @@
+parameters:
+    level: 6
+    # Scoped to the classes that don't depend on GLPI core symbols
+    # (CommonDBTM, Ticket, Toolbox, Session, ...). The rest of src/ extends
+    # or calls into GLPI core classes that only exist inside a real GLPI
+    # installation - this repo has no GLPI core checkout/stubs to resolve
+    # them against, so analysing those files would just be a wall of false
+    # "class not found" errors, not real signal.
+    paths:
+        - src/Util/PhoneNumber.php
+        - src/Util/UrlValidator.php
+        - src/Webhook/PayloadValidator.php
+        - src/Webhook/RateLimiter.php
+        - src/Webhook/RateLimitStore.php
+        - src/Webhook/ApcuRateLimitStore.php
+        - src/Client/DigisacApiException.php
