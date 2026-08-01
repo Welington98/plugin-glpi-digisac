@@ -1,0 +1,31 @@
+{
+    "name": "welington98/glpi-digisac",
+    "type": "glpi-plugin",
+    "description": "Integração entre o GLPI e o Digisac (atendimento multicanal via WhatsApp e outros canais).",
+    "license": "GPL-3.0-or-later",
+    "require": {
+        "php": ">=8.2",
+        "guzzlehttp/guzzle": "^7.0"
+    },
+    "require-dev": {
+        "glpi-project/tools": "^0.8",
+        "phpunit/phpunit": "^10.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "GlpiPlugin\\Digisac\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "GlpiPlugin\\Digisac\\Tests\\": "tests/Unit/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}

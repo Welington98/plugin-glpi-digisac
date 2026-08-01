@@ -1,0 +1,91 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: glpi-digisac\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-31 00:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_BR\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Digisac configuration"
+msgstr "Configuração do Digisac"
+
+msgid "Digisac"
+msgstr "Digisac"
+
+msgid "Active"
+msgstr "Ativo"
+
+msgid "Digisac API base URL"
+msgstr "URL base da API do Digisac"
+
+msgid "API token"
+msgstr "Token da API"
+
+msgid "Leave empty to keep current value"
+msgstr "Deixe em branco para manter o valor atual"
+
+msgid "Webhook secret"
+msgstr "Segredo do webhook"
+
+msgid "Configure this exact value as the webhook token/secret on the Digisac side."
+msgstr "Configure exatamente este valor como token/segredo do webhook no Digisac."
+
+msgid "Webhook URL to register in Digisac"
+msgstr "URL do webhook a cadastrar no Digisac"
+
+msgid "Default entity for created tickets"
+msgstr "Entidade padrão para chamados criados"
+
+msgid "Default category for created tickets"
+msgstr "Categoria padrão para chamados criados"
+
+msgid "Automatically create GLPI users for unmatched contacts"
+msgstr "Criar usuários do GLPI automaticamente para contatos não identificados"
+
+msgid "Notify via WhatsApp when a ticket is created"
+msgstr "Notificar via WhatsApp quando um chamado for criado"
+
+msgid "Notify via WhatsApp on new followups"
+msgstr "Notificar via WhatsApp em novos acompanhamentos"
+
+msgid "Notify via WhatsApp when a ticket is solved"
+msgstr "Notificar via WhatsApp quando um chamado for resolvido"
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "No Digisac conversation linked to this ticket."
+msgstr "Nenhuma conversa do Digisac vinculada a este chamado."
+
+msgid "Send via WhatsApp"
+msgstr "Enviar via WhatsApp"
+
+msgid "Digisac message"
+msgid_plural "Digisac messages"
+msgstr[0] "Mensagem do Digisac"
+msgstr[1] "Mensagens do Digisac"
+
+msgid "Digisac contact"
+msgid_plural "Digisac contacts"
+msgstr[0] "Contato do Digisac"
+msgstr[1] "Contatos do Digisac"
+
+msgid "Digisac conversation"
+msgid_plural "Digisac conversations"
+msgstr[0] "Conversa do Digisac"
+msgstr[1] "Conversas do Digisac"
+
+msgid "Retry sending failed outbound Digisac messages"
+msgstr "Reenviar mensagens do Digisac que falharam"
+
+msgid "Your ticket #%d has been created: %s"
+msgstr "Seu chamado #%d foi criado: %s"
+
+msgid "Your ticket #%d has been resolved."
+msgstr "Seu chamado #%d foi resolvido."
+
+msgid "Digisac plugin is not configured yet."
+msgstr "O plugin Digisac ainda não foi configurado."

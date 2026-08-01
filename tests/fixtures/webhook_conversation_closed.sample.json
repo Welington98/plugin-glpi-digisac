@@ -1,0 +1,11 @@
+{
+    "event": "conversation.closed",
+    "data": {
+        "id": "svc-000001",
+        "contact": {
+            "id": "contact-000001",
+            "name": "Maria Exemplo",
+            "number": "5511987654321"
+        }
+    }
+}
