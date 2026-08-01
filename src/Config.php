@@ -1,0 +1,102 @@
+<?php
+
+namespace GlpiPlugin\Digisac;
+
+use CommonDBTM;
+use GlpiPlugin\Digisac\Util\Secret;
+
+/**
+ * Digisac plugin configuration (connection settings, default entity /
+ * category / type for auto-created tickets, notification toggles).
+ */
+class Config extends CommonDBTM
+{
+    public static $rightname = 'plugin_digisac_config';
+
+    public static function getTable($classname = null)
+    {
+        return 'glpi_plugin_digisac_configs';
+    }
+
+    public static function getTypeName($nb = 0)
+    {
+        return __('Digisac configuration', 'digisac');
+    }
+
+    public static function canCreate()
+    {
+        return static::canUpdate();
+    }
+
+    /**
+     * Fetch the (single, MVP) configuration row, creating a default one
+     * on first access, with secrets decrypted.
+     *
+     * @return array
+     */
+    public static function getConfig(): array
+    {
+        global $DB;
+
+        $iterator = $DB->request(['FROM' => self::getTable(), 'LIMIT' => 1]);
+
+        if (count($iterator) === 0) {
+            return self::getDefaults();
+        }
+
+        $config = $iterator->current();
+        $config['api_token'] = Secret::decrypt($config['api_token'] ?? null);
+        $config['webhook_secret'] = Secret::decrypt($config['webhook_secret'] ?? null);
+
+        return $config;
+    }
+
+    private static function getDefaults(): array
+    {
+        return [
+            'id'                          => 0,
+            'name'                        => 'default',
+            'entities_id'                 => 0,
+            'is_recursive'                => 1,
+            'api_base_url'                => '',
+            'api_token'                   => '',
+            'webhook_secret'              => '',
+            'default_entities_id'         => 0,
+            'default_itilcategories_id'   => 0,
+            'default_type'                => 1,
+            'requester_fallback_users_id' => 0,
+            'auto_create_user'            => 0,
+            'notify_on_create'            => 1,
+            'notify_on_followup'          => 1,
+            'notify_on_solve'             => 1,
+            'is_active'                   => 0,
+        ];
+    }
+
+    public function prepareInputForAdd($input)
+    {
+        return $this->encryptSecrets($input);
+    }
+
+    public function prepareInputForUpdate($input)
+    {
+        return $this->encryptSecrets($input);
+    }
+
+    private function encryptSecrets(array $input): array
+    {
+        if (isset($input['api_token']) && $input['api_token'] !== '') {
+            $input['api_token'] = Secret::encrypt($input['api_token']);
+        }
+
+        if (isset($input['webhook_secret'])) {
+            if ($input['webhook_secret'] === '') {
+                // Auto-generate a secret the first time it's left empty.
+                $input['webhook_secret'] = bin2hex(random_bytes(32));
+            }
+            $input['webhook_secret'] = Secret::encrypt($input['webhook_secret']);
+        }
+
+        return $input;
+    }
+}

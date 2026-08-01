@@ -1,0 +1,89 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: glpi-digisac\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-31 00:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Digisac configuration"
+msgstr ""
+
+msgid "Digisac"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Digisac API base URL"
+msgstr ""
+
+msgid "API token"
+msgstr ""
+
+msgid "Leave empty to keep current value"
+msgstr ""
+
+msgid "Webhook secret"
+msgstr ""
+
+msgid "Configure this exact value as the webhook token/secret on the Digisac side."
+msgstr ""
+
+msgid "Webhook URL to register in Digisac"
+msgstr ""
+
+msgid "Default entity for created tickets"
+msgstr ""
+
+msgid "Default category for created tickets"
+msgstr ""
+
+msgid "Automatically create GLPI users for unmatched contacts"
+msgstr ""
+
+msgid "Notify via WhatsApp when a ticket is created"
+msgstr ""
+
+msgid "Notify via WhatsApp on new followups"
+msgstr ""
+
+msgid "Notify via WhatsApp when a ticket is solved"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "No Digisac conversation linked to this ticket."
+msgstr ""
+
+msgid "Send via WhatsApp"
+msgstr ""
+
+msgid "Digisac message"
+msgid_plural "Digisac messages"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Digisac contact"
+msgid_plural "Digisac contacts"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Digisac conversation"
+msgid_plural "Digisac conversations"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Retry sending failed outbound Digisac messages"
+msgstr ""
+
+msgid "Your ticket #%d has been created: %s"
+msgstr ""
+
+msgid "Your ticket #%d has been resolved."
+msgstr ""
+
+msgid "Digisac plugin is not configured yet."
+msgstr ""

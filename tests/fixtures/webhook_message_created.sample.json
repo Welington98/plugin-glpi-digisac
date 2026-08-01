@@ -1,0 +1,15 @@
+{
+    "event": "message.created",
+    "data": {
+        "id": "b4b7e6b0-0000-4a1a-9a1a-000000000001",
+        "fromMe": false,
+        "text": "Olá, meu computador não liga.",
+        "serviceId": "svc-000001",
+        "contact": {
+            "id": "contact-000001",
+            "name": "Maria Exemplo",
+            "number": "5511987654321",
+            "email": "maria.exemplo@example.com"
+        }
+    }
+}
