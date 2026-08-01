@@ -111,8 +111,10 @@ class Conversation extends CommonDBTM
         echo "<div class='digisac-messages'>";
         foreach ($messages as $message) {
             $direction = $message['direction'] === Message::DIRECTION_OUT ? 'out' : 'in';
-            echo "<div class='digisac-message digisac-message-{$direction}' data-message-id='" . (int) $message['id'] . "'>";
-            echo "<div class='digisac-message-content'>" . nl2br(Html::entities_deep($message['content'] ?? '')) . "</div>";
+            $messageId = (int) $message['id'];
+            echo "<div class='digisac-message digisac-message-{$direction}' data-message-id='{$messageId}'>";
+            $content = nl2br(Html::entities_deep($message['content'] ?? ''));
+            echo "<div class='digisac-message-content'>{$content}</div>";
             echo "<div class='digisac-message-date'>" . Html::convDateTime($message['date_creation']) . "</div>";
             echo "</div>";
         }

@@ -23,17 +23,20 @@ composer install --no-dev -o
 
 Em seguida, ative o plugin em **Configurar > Plugins** no GLPI, e configure a conexão em **Configurar > Digisac**:
 
-- URL base da API e token do Digisac.
+- URL base da API (obrigatoriamente HTTPS e publicamente resolvível - endereços privados/loopback são rejeitados) e token do Digisac.
 - Copie o "segredo do webhook" gerado e a "URL do webhook" exibidas na tela de configuração para cadastrar o webhook do lado do Digisac.
+- **Mecanismo de envio (GLPI → Digisac)**: por padrão usa hooks diretos (`outbound_mode = hooks`, já validado). Há também um modo experimental (`notification`) que registra um canal "WhatsApp (Digisac)" no sistema nativo de notificações do GLPI (Setup > Notifications) - não testado contra uma instância real ainda; só ative depois de validar.
 
 ## Desenvolvimento
 
 ```
 composer install
 composer test        # roda a suíte de testes unitários (PHPUnit)
+composer phpcs        # padrão de código (PSR-12)
+composer phpstan       # análise estática (escopo limitado às classes sem dependência do core do GLPI)
 ```
 
-Os testes em `tests/Unit/` cobrem apenas lógica pura (normalização de telefone, validação de payload do webhook) e rodam sem depender de uma instância GLPI. A validação end-to-end (webhook real, criação de chamado, resposta pelo WhatsApp) precisa de uma instância GLPI com o plugin instalado e de uma conta Digisac real configurada.
+Os testes em `tests/Unit/` cobrem apenas lógica pura (normalização de telefone, validação de payload/URL/rate-limit do webhook) e rodam sem depender de uma instância GLPI. A validação end-to-end (webhook real, criação de chamado, resposta pelo WhatsApp, modo de notificação nativo) precisa de uma instância GLPI com o plugin instalado e de uma conta Digisac real configurada.
 
 ## Estrutura
 

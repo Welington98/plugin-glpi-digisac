@@ -43,8 +43,14 @@ class MessageCreatedHandler
         $this->ticketCreator->handleIncomingMessage([
             'digisac_message_id'    => $messageId,
             'digisac_contact_id'    => $contactId,
-            'digisac_connection_id' => $this->extractString($payload, ['data.serviceId', 'data.connectionId', 'serviceId']),
-            'phone'                 => $this->extractString($payload, ['data.contact.number', 'data.contact.phone', 'contact.number']),
+            'digisac_connection_id' => $this->extractString(
+                $payload,
+                ['data.serviceId', 'data.connectionId', 'serviceId']
+            ),
+            'phone'                 => $this->extractString(
+                $payload,
+                ['data.contact.number', 'data.contact.phone', 'contact.number']
+            ),
             'email'                 => $this->extractString($payload, ['data.contact.email', 'contact.email']),
             'contact_name'          => $this->extractString($payload, ['data.contact.name', 'contact.name']),
             'text'                  => $text,

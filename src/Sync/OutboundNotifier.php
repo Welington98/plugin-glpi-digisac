@@ -16,11 +16,12 @@ use User;
 
 /**
  * GLPI -> Digisac outbound notifications, wired via direct item_add /
- * item_update hooks (see setup.php). This is the "fallback" path from the
- * plan: the more idiomatic route would be a custom Notification mode
- * (NotificationTargetDigisac) reusing GLPI's native notification templates,
- * but registering a custom mode needs validating against a real GLPI 11
- * core first.
+ * item_update hooks (see setup.php). This is the "hooks" outbound mode
+ * (Config::getConfig()['outbound_mode'] === 'hooks', the default). The
+ * alternative "notification" mode reuses GLPI's native notification system
+ * instead (see src/Legacy/notification_event_digisac.php); when it's
+ * selected, these hooks stand down so messages aren't sent twice - the
+ * actual sending logic is shared via self::sendToConversation().
  */
 class OutboundNotifier
 {
@@ -33,7 +34,7 @@ class OutboundNotifier
         }
 
         $config = Config::getConfig();
-        if (!$config['is_active'] || !$config['notify_on_create']) {
+        if (!self::hooksModeActive($config) || !$config['notify_on_create']) {
             return;
         }
 
@@ -42,7 +43,7 @@ class OutboundNotifier
             return;
         }
 
-        self::send(
+        self::sendToConversation(
             $conversation,
             sprintf(__('Your ticket #%d has been created: %s', 'digisac'), $item->getID(), $item->fields['name'] ?? ''),
             Ticket::class,
@@ -61,7 +62,7 @@ class OutboundNotifier
         }
 
         $config = Config::getConfig();
-        if (!$config['is_active'] || !$config['notify_on_followup']) {
+        if (!self::hooksModeActive($config) || !$config['notify_on_followup']) {
             return;
         }
 
@@ -70,7 +71,7 @@ class OutboundNotifier
             return;
         }
 
-        self::send(
+        self::sendToConversation(
             $conversation,
             $item->fields['content'] ?? '',
             ITILFollowup::class,
@@ -89,7 +90,7 @@ class OutboundNotifier
         }
 
         $config = Config::getConfig();
-        if (!$config['is_active'] || !$config['notify_on_solve']) {
+        if (!self::hooksModeActive($config) || !$config['notify_on_solve']) {
             return;
         }
 
@@ -98,12 +99,17 @@ class OutboundNotifier
             return;
         }
 
-        self::send(
+        self::sendToConversation(
             $conversation,
             sprintf(__('Your ticket #%d has been resolved.', 'digisac'), $item->getID()),
             Ticket::class,
             (int) $item->getID()
         );
+    }
+
+    private static function hooksModeActive(array $config): bool
+    {
+        return (bool) $config['is_active'] && ($config['outbound_mode'] ?? 'hooks') === 'hooks';
     }
 
     /**
@@ -161,10 +167,19 @@ class OutboundNotifier
             'entities_id'        => $item->fields['entities_id'],
         ]);
 
-        return Conversation::getByTicketId((int) $item->getID()) ?? ['id' => $conversationId, 'digisac_contact_id' => $contact['id']];
+        return Conversation::getByTicketId((int) $item->getID()) ?? [
+            'id'                 => $conversationId,
+            'digisac_contact_id' => $contact['id'],
+        ];
     }
 
-    private static function send(array $conversation, string $text, string $itemtype, int $itemsId): void
+    /**
+     * Sends $text to the Digisac contact linked to $conversation and logs
+     * it as an outbound Message. Shared by both outbound modes: the direct
+     * hooks above and PluginDigisacNotificationEventDigisac::send()
+     * (src/Legacy/notification_event_digisac.php).
+     */
+    public static function sendToConversation(array $conversation, string $text, string $itemtype, int $itemsId): void
     {
         if ($text === '') {
             return;

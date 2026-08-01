@@ -60,7 +60,8 @@ echo "</td></tr>";
 echo "<tr class='tab_bg_1'><td>" . __('Webhook secret', 'digisac') . "</td><td>";
 echo Html::input('webhook_secret', ['type' => 'text', 'value' => $config['webhook_secret'], 'size' => 60,
     'readonly' => 'readonly']);
-echo "<p class='b'>" . __('Configure this exact value as the webhook token/secret on the Digisac side.', 'digisac') . "</p>";
+$webhookSecretHint = __('Configure this exact value as the webhook token/secret on the Digisac side.', 'digisac');
+echo "<p class='b'>{$webhookSecretHint}</p>";
 echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Webhook URL to register in Digisac', 'digisac') . "</td><td>";
@@ -72,10 +73,14 @@ Dropdown::show('Entity', ['name' => 'default_entities_id', 'value' => $config['d
 echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Default category for created tickets', 'digisac') . "</td><td>";
-Dropdown::show('ITILCategory', ['name' => 'default_itilcategories_id', 'value' => $config['default_itilcategories_id']]);
+Dropdown::show('ITILCategory', [
+    'name'  => 'default_itilcategories_id',
+    'value' => $config['default_itilcategories_id'],
+]);
 echo "</td></tr>";
 
-echo "<tr class='tab_bg_1'><td>" . __('Automatically create GLPI users for unmatched contacts', 'digisac') . "</td><td>";
+$autoCreateUserLabel = __('Automatically create GLPI users for unmatched contacts', 'digisac');
+echo "<tr class='tab_bg_1'><td>{$autoCreateUserLabel}</td><td>";
 Html::showCheckbox(['name' => 'auto_create_user', 'checked' => (bool) $config['auto_create_user']]);
 echo "</td></tr>";
 
@@ -89,6 +94,14 @@ echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Notify via WhatsApp when a ticket is solved', 'digisac') . "</td><td>";
 Html::showCheckbox(['name' => 'notify_on_solve', 'checked' => (bool) $config['notify_on_solve']]);
+echo "</td></tr>";
+
+$outboundModeLabel = __('Outbound sending mechanism', 'digisac');
+echo "<tr class='tab_bg_1'><td>{$outboundModeLabel}</td><td>";
+Dropdown::showFromArray('outbound_mode', [
+    'hooks'        => __('Direct hooks (default, already validated)', 'digisac'),
+    'notification' => __('Native GLPI notification mode (experimental)', 'digisac'),
+], ['value' => $config['outbound_mode']]);
 echo "</td></tr>";
 
 echo "<tr class='tab_bg_2'><td colspan='2' class='center'>";

@@ -40,12 +40,20 @@ function plugin_digisac_install()
             `notify_on_followup` tinyint NOT NULL DEFAULT 1,
             `notify_on_solve` tinyint NOT NULL DEFAULT 1,
             `is_active` tinyint NOT NULL DEFAULT 0,
+            `outbound_mode` varchar(20) NOT NULL DEFAULT 'hooks',
             `date_creation` timestamp NULL DEFAULT NULL,
             `date_mod` timestamp NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
             KEY `entities_id` (`entities_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation} ROW_FORMAT=DYNAMIC";
         $DB->doQuery($query) or die($DB->error());
+    } elseif (!$DB->fieldExists('glpi_plugin_digisac_configs', 'outbound_mode')) {
+        // Upgrade path for installs predating the outbound_mode toggle.
+        $migration->addField(
+            'glpi_plugin_digisac_configs',
+            'outbound_mode',
+            "varchar(20) NOT NULL DEFAULT 'hooks'"
+        );
     }
 
     if (!$DB->tableExists('glpi_plugin_digisac_conversations')) {

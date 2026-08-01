@@ -21,10 +21,10 @@ jobs:
         run: composer install --no-interaction --prefer-dist
 
       - name: PHP_CodeSniffer
-        run: vendor/bin/phpcs --standard=vendor/glpi-project/tools/PHPStan/glpi.xml src/ front/ ajax/ setup.php hook.php || true
+        run: vendor/bin/phpcs
 
       - name: PHPStan
-        run: vendor/bin/phpstan analyse src/ --level=5 || true
+        run: vendor/bin/phpstan analyse
 
       - name: PHPUnit
         run: vendor/bin/phpunit
