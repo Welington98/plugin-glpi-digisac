@@ -101,3 +101,132 @@ msgstr "Hooks diretos (padrão, já validado)"
 
 msgid "Native GLPI notification mode (experimental)"
 msgstr "Modo de notificação nativo do GLPI (experimental)"
+
+msgid "Characteristics"
+msgstr "Características"
+
+msgid "Direction"
+msgstr "Direção"
+
+msgid "Content"
+msgstr "Conteúdo"
+
+msgid "Digisac message ID"
+msgstr "ID da mensagem no Digisac"
+
+msgid "Ticket"
+msgstr "Chamado"
+
+msgid "Error"
+msgstr "Erro"
+
+msgid "Received"
+msgstr "Recebida"
+
+msgid "Sent"
+msgstr "Enviada"
+
+msgid "Failed"
+msgstr "Falhou"
+
+msgid "Digisac contact ID"
+msgstr "ID do contato no Digisac"
+
+msgid "Phone number"
+msgstr "Número de telefone"
+
+msgid "Email"
+msgstr "E-mail"
+
+msgid "Matched user"
+msgstr "Usuário correspondente"
+
+msgid "Match method"
+msgstr "Método de correspondência"
+
+msgid "Phone"
+msgstr "Telefone"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "Entity override"
+msgstr "Entidade específica"
+
+msgid "Category override"
+msgstr "Categoria específica"
+
+msgid "Receive and process incoming messages"
+msgstr "Receber e processar mensagens recebidas"
+
+msgid "Turn off to use this plugin only to send GLPI notifications via WhatsApp, without creating tickets from incoming messages."
+msgstr "Desative para usar este plugin apenas para enviar notificações do GLPI via WhatsApp, sem criar chamados a partir de mensagens recebidas."
+
+msgid "Ticket ##ticket.id## created"
+msgstr "Chamado ##ticket.id## criado"
+
+msgid "Track it at:"
+msgstr "Acompanhe em:"
+
+msgid "New followup on ticket ##ticket.id##"
+msgstr "Novo acompanhamento no chamado ##ticket.id##"
+
+msgid "Ticket ##ticket.id## solved"
+msgstr "Chamado ##ticket.id## solucionado"
+
+msgid "Ticket ##ticket.id## closed"
+msgstr "Chamado ##ticket.id## encerrado"
+
+msgid "Thank you for using our support."
+msgstr "Obrigado por utilizar nosso suporte."
+
+msgid "Digisac notification settings"
+msgstr "Configurações de notificação do Digisac"
+
+msgid "WhatsApp via Digisac (native notification)"
+msgstr "WhatsApp via Digisac (notificação nativa)"
+
+msgid "No Digisac contact found for this phone number."
+msgstr "Nenhum contato do Digisac encontrado para este número de telefone."
+
+msgid "Test message sent successfully."
+msgstr "Mensagem de teste enviada com sucesso."
+
+msgid "Digisac API test failed: %s"
+msgstr "Falha no teste da API do Digisac: %s"
+
+msgid "Digisac test message from GLPI."
+msgstr "Mensagem de teste do Digisac enviada pelo GLPI."
+
+msgid "Send a test WhatsApp message"
+msgstr "Enviar uma mensagem de teste via WhatsApp"
+
+msgid "Send test"
+msgstr "Enviar teste"
+
+msgid "Edit Digisac plugin configuration"
+msgstr "Editar configuração do plugin Digisac"
+
+msgid "Digisac connection (service) ID"
+msgstr "ID da conexão (service) do Digisac"
+
+msgid "Required to look up contacts by phone number and to send messages. Found in Digisac under the WhatsApp connection/channel settings."
+msgstr "Necessário para localizar contatos por número de telefone e para enviar mensagens. Encontrado no Digisac nas configurações da conexão/canal do WhatsApp."
+
+msgid "Digisac connection (service) ID is not configured."
+msgstr "O ID da conexão (service) do Digisac não está configurado."
+
+msgid "No tickets found for this contact."
+msgstr "Nenhum chamado encontrado para este contato."
+
+msgid "Embed secret"
+msgstr "Segredo do embed"
+
+msgid "Sidebar embed URL to register in Digisac"
+msgstr "URL da barra lateral a cadastrar no Digisac"
+
+msgid "Register this URL under Digisac's \"Contato - barra lateral\" (Contact - sidebar) integration to show the contact GLPI tickets next to the conversation."
+msgstr "Cadastre esta URL na integração \"Contato - barra lateral\" do Digisac para mostrar os chamados do GLPI do contato ao lado da conversa."

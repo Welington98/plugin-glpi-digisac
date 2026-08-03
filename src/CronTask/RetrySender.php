@@ -55,7 +55,15 @@ class RetrySender
             $message = new Message();
 
             try {
-                $response = $client->sendTextMessage($conversation['digisac_contact_id'], $row['content']);
+                if (!empty($conversation['digisac_contact_id'])) {
+                    $response = $client->sendTextMessage($conversation['digisac_contact_id'], $row['content']);
+                } else {
+                    $response = $client->sendTextMessageToNumber(
+                        $conversation['digisac_connection_id'] ?? $config['service_id'],
+                        $conversation['phone_number'],
+                        $row['content']
+                    );
+                }
                 $message->update([
                     'id'                  => $row['id'],
                     'status'              => Message::STATUS_SENT,

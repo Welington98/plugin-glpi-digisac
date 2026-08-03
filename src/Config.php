@@ -3,8 +3,11 @@
 namespace GlpiPlugin\Digisac;
 
 use CommonDBTM;
+use CommonGLPI;
 use GlpiPlugin\Digisac\Util\Secret;
 use GlpiPlugin\Digisac\Util\UrlValidator;
+use Html;
+use Profile;
 use Session;
 
 /**
@@ -25,9 +28,61 @@ class Config extends CommonDBTM
         return __('Digisac configuration', 'digisac');
     }
 
-    public static function canCreate()
+    public static function canCreate(): bool
     {
         return static::canUpdate();
+    }
+
+    /**
+     * Exposes the "plugin_digisac_config" right on a "Digisac" tab of the
+     * Profile edit form (Administration > Profiles), since plugin rights
+     * are not part of GLPI's core rights matrix.
+     */
+    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
+    {
+        if ($item::class !== Profile::class || !Profile::canView()) {
+            return '';
+        }
+
+        return self::createTabEntry(__('Digisac', 'digisac'));
+    }
+
+    public static function displayTabContentForItem(CommonGLPI $item, $tab = '', $withtemplate = 0)
+    {
+        if ($item::class !== Profile::class) {
+            return true;
+        }
+
+        $canedit = Session::haveRightsOr('profile', [CREATE, UPDATE, PURGE]);
+
+        if ($canedit) {
+            echo "<form method='post' action='" . htmlescape(Profile::getFormURL()) . "'>";
+            echo Html::hidden('id', ['value' => $item->getID()]);
+            echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
+        }
+
+        $item->displayRightsChoiceMatrix(
+            [
+                [
+                    'itemtype' => self::class,
+                    'label'    => __('Digisac configuration', 'digisac'),
+                    'field'    => self::$rightname,
+                ],
+            ],
+            [
+                'canedit' => $canedit,
+                'title'   => __('Digisac', 'digisac'),
+            ]
+        );
+
+        if ($canedit) {
+            echo "<div class='card-body d-flex flex-row-reverse'>";
+            echo Html::submit(_x('button', 'Save'), ['name' => 'update']);
+            echo "</div>";
+            echo "</form>";
+        }
+
+        return true;
     }
 
     /**
@@ -49,6 +104,7 @@ class Config extends CommonDBTM
         $config = $iterator->current();
         $config['api_token'] = Secret::decrypt($config['api_token'] ?? null);
         $config['webhook_secret'] = Secret::decrypt($config['webhook_secret'] ?? null);
+        $config['embed_secret'] = Secret::decrypt($config['embed_secret'] ?? null);
 
         return $config;
     }
@@ -62,7 +118,9 @@ class Config extends CommonDBTM
             'is_recursive'                => 1,
             'api_base_url'                => '',
             'api_token'                   => '',
+            'service_id'                  => '',
             'webhook_secret'              => '',
+            'embed_secret'                => '',
             'default_entities_id'         => 0,
             'default_itilcategories_id'   => 0,
             'default_type'                => 1,
@@ -72,7 +130,8 @@ class Config extends CommonDBTM
             'notify_on_followup'          => 1,
             'notify_on_solve'             => 1,
             'is_active'                   => 0,
-            'outbound_mode'               => 'hooks',
+            'inbound_enabled'             => 1,
+            'outbound_mode'               => 'notification',
         ];
     }
 
@@ -118,6 +177,14 @@ class Config extends CommonDBTM
                 $input['webhook_secret'] = bin2hex(random_bytes(32));
             }
             $input['webhook_secret'] = Secret::encrypt($input['webhook_secret']);
+        }
+
+        if (isset($input['embed_secret'])) {
+            if ($input['embed_secret'] === '') {
+                // Auto-generate a secret the first time it's left empty.
+                $input['embed_secret'] = bin2hex(random_bytes(32));
+            }
+            $input['embed_secret'] = Secret::encrypt($input['embed_secret']);
         }
 
         return $input;

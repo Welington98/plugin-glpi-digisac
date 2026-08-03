@@ -24,7 +24,16 @@ class DigisacClient
 
     public function __construct(string $baseUrl, string $token, ?ClientInterface $http = null)
     {
-        $this->baseUrl = rtrim($baseUrl, '/');
+        $baseUrl = rtrim($baseUrl, '/');
+        // Every request path below already includes "/api/v1" itself, but
+        // Digisac's own docs present the full versioned URL (already
+        // ending in "/api/v1") as "the" base URL, which people naturally
+        // paste into the config as-is - strip it here so both forms work,
+        // instead of silently 404ing on a doubled "/api/v1/api/v1/...".
+        if (str_ends_with($baseUrl, '/api/v1')) {
+            $baseUrl = substr($baseUrl, 0, -strlen('/api/v1'));
+        }
+        $this->baseUrl = $baseUrl;
         $this->token = $token;
         $this->http = $http ?? new Client([
             'timeout'         => 10,
@@ -39,10 +48,22 @@ class DigisacClient
         return $this->request('GET', "/api/v1/contacts/{$contactId}");
     }
 
-    public function findContactByPhone(string $phoneE164): ?array
+    /**
+     * Digisac's contact search is scoped to a WhatsApp connection
+     * ("serviceId") and uses a Sequelize-style filter, not a plain "number"
+     * query param - confirmed against Digisac's own API reference
+     * ("Buscar contato por número de uma conexão específica"):
+     * GET /api/v1/contacts?where[data.number][$iLike]=%<number>%&where[serviceId]=<serviceId>
+     */
+    public function findContactByPhone(string $phoneE164, string $serviceId): ?array
     {
         $result = $this->request('GET', '/api/v1/contacts', [
-            'query' => ['number' => $phoneE164],
+            'query' => [
+                'where' => [
+                    'data.number' => ['$iLike' => '%' . $phoneE164 . '%'],
+                    'serviceId'   => $serviceId,
+                ],
+            ],
         ]);
 
         $data = $result['data'] ?? $result;
@@ -52,6 +73,9 @@ class DigisacClient
 
     /**
      * Send a plain-text message to a Digisac contact/conversation.
+     * "origin: bot" + "dontOpenTicket: true" (per Digisac's API reference,
+     * "Enviar mensagem SEM abrir o chamado") keep these automated GLPI
+     * notifications from opening a live attendance ticket on Digisac's side.
      *
      * @return array Response payload, expected to contain the created
      *               message id (used for outbound idempotency).
@@ -60,9 +84,32 @@ class DigisacClient
     {
         return $this->request('POST', '/api/v1/messages', [
             'json' => [
-                'contactId' => $contactId,
-                'type'      => 'chat',
-                'text'      => $text,
+                'contactId'      => $contactId,
+                'type'           => 'chat',
+                'text'           => $text,
+                'origin'         => 'bot',
+                'dontOpenTicket' => true,
+            ],
+        ]);
+    }
+
+    /**
+     * Send a plain-text message straight to a phone number, without an
+     * existing Digisac contact - per Digisac's API reference ("Enviar de
+     * mensagem usando bot e sem abrir chamado"). Digisac only has a contact
+     * record for numbers that have interacted with a connection before, so
+     * this is the fallback for a brand-new number found via findContactByPhone()
+     * returning null - it also implicitly creates the contact on Digisac's side.
+     */
+    public function sendTextMessageToNumber(string $serviceId, string $phoneE164, string $text): array
+    {
+        return $this->request('POST', '/api/v1/messages', [
+            'json' => [
+                'text'           => $text,
+                'number'         => $phoneE164,
+                'serviceId'      => $serviceId,
+                'origin'         => 'bot',
+                'dontOpenticket' => true,
             ],
         ]);
     }

@@ -14,15 +14,30 @@ use User;
 class ContactMatcher
 {
     /**
-     * @return array{users_id:int, match_method:string}
+     * @return array{
+     *   users_id:int,
+     *   match_method:string,
+     *   entities_id_override:?int,
+     *   itilcategories_id_override:?int,
+     *   users_entities_id:?int,
+     * }
      */
     public function match(string $digisacContactId, ?string $phone, ?string $email): array
     {
         $cached = Contact::getByDigisacContactId($digisacContactId);
         if ($cached !== null) {
+            $usersId = (int) $cached['users_id'];
+
             return [
-                'users_id'     => (int) $cached['users_id'],
-                'match_method' => $cached['match_method'],
+                'users_id'                   => $usersId,
+                'match_method'               => $cached['match_method'],
+                'entities_id_override'       => $cached['entities_id_override'] !== null
+                    ? (int) $cached['entities_id_override']
+                    : null,
+                'itilcategories_id_override' => $cached['itilcategories_id_override'] !== null
+                    ? (int) $cached['itilcategories_id_override']
+                    : null,
+                'users_entities_id'          => $this->getUserEntitiesId($usersId),
             ];
         }
 
@@ -35,9 +50,36 @@ class ContactMatcher
             'email'              => $email,
             'users_id'           => $result['users_id'],
             'match_method'       => $result['match_method'],
+            // entities_id_override / itilcategories_id_override intentionally
+            // omitted: the column DEFAULT NULL applies, meaning "no override
+            // yet" until an admin sets one from front/contact.php.
         ]);
 
-        return $result;
+        return $result + [
+            'entities_id_override'       => null,
+            'itilcategories_id_override' => null,
+            'users_entities_id'          => $this->getUserEntitiesId($result['users_id']),
+        ];
+    }
+
+    /**
+     * The matched GLPI user's own default entity (Administration > Users >
+     * "Default entity"), resolved fresh on every call rather than cached on
+     * the Contact row, since a user's entity can change independently of
+     * their Digisac contact match.
+     */
+    private function getUserEntitiesId(int $usersId): ?int
+    {
+        if ($usersId <= 0) {
+            return null;
+        }
+
+        $user = new User();
+        if (!$user->getFromDB($usersId)) {
+            return null;
+        }
+
+        return (int) $user->fields['entities_id'];
     }
 
     /**

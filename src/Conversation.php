@@ -70,7 +70,26 @@ class Conversation extends CommonDBTM
         return null;
     }
 
-    public static function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
+    /**
+     * All conversations (any status) for a Digisac contact, most recent
+     * first. Used by front/embed_contact.php to list a contact's tickets
+     * in the sidebar embedded inside Digisac's own chat UI.
+     */
+    public static function getAllByContactId(string $digisacContactId, int $limit = 10): array
+    {
+        global $DB;
+
+        $iterator = $DB->request([
+            'FROM'  => self::getTable(),
+            'WHERE' => ['digisac_contact_id' => $digisacContactId],
+            'ORDER' => 'id DESC',
+            'LIMIT' => $limit,
+        ]);
+
+        return iterator_to_array($iterator);
+    }
+
+    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
         if ($item::class !== Ticket::class || !$item->canViewItem()) {
             return '';
