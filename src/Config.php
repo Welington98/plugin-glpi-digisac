@@ -104,6 +104,7 @@ class Config extends CommonDBTM
         $config = $iterator->current();
         $config['api_token'] = Secret::decrypt($config['api_token'] ?? null);
         $config['webhook_secret'] = Secret::decrypt($config['webhook_secret'] ?? null);
+        $config['embed_secret'] = Secret::decrypt($config['embed_secret'] ?? null);
 
         return $config;
     }
@@ -119,6 +120,7 @@ class Config extends CommonDBTM
             'api_token'                   => '',
             'service_id'                  => '',
             'webhook_secret'              => '',
+            'embed_secret'                => '',
             'default_entities_id'         => 0,
             'default_itilcategories_id'   => 0,
             'default_type'                => 1,
@@ -175,6 +177,14 @@ class Config extends CommonDBTM
                 $input['webhook_secret'] = bin2hex(random_bytes(32));
             }
             $input['webhook_secret'] = Secret::encrypt($input['webhook_secret']);
+        }
+
+        if (isset($input['embed_secret'])) {
+            if ($input['embed_secret'] === '') {
+                // Auto-generate a secret the first time it's left empty.
+                $input['embed_secret'] = bin2hex(random_bytes(32));
+            }
+            $input['embed_secret'] = Secret::encrypt($input['embed_secret']);
         }
 
         return $input;

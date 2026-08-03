@@ -45,6 +45,8 @@ if (isset($_POST['update'])) {
 
 $config = Config::getConfig();
 $webhook_url = trim($CFG_GLPI['url_base'] ?? '', '/') . '/plugins/digisac/ajax/webhook.php';
+$embed_url = trim($CFG_GLPI['url_base'] ?? '', '/') . '/plugins/digisac/front/embed_contact.php?secret='
+    . $config['embed_secret'] . '&contact_id={{contactId}}';
 
 echo "<div class='center'>";
 // $_SERVER['PHP_SELF'] resolves to the wrong path under GLPI 11's
@@ -90,6 +92,17 @@ echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Webhook URL to register in Digisac', 'digisac') . "</td><td>";
 echo Html::input('webhook_url', ['value' => $webhook_url, 'size' => 60, 'readonly' => 'readonly']);
+echo "</td></tr>";
+
+echo "<tr class='tab_bg_1'><td>" . __('Embed secret', 'digisac') . "</td><td>";
+echo Html::input('embed_secret', ['type' => 'text', 'value' => $config['embed_secret'], 'size' => 60,
+    'readonly' => 'readonly']);
+echo "</td></tr>";
+
+echo "<tr class='tab_bg_1'><td>" . __('Sidebar embed URL to register in Digisac', 'digisac') . "</td><td>";
+echo Html::input('embed_url', ['value' => $embed_url, 'size' => 60, 'readonly' => 'readonly']);
+$embedUrlHint = __('Register this URL under Digisac\'s "Contato - barra lateral" (Contact - sidebar) integration to show the contact GLPI tickets next to the conversation.', 'digisac');
+echo "<p class='b'>{$embedUrlHint}</p>";
 echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Default entity for created tickets', 'digisac') . "</td><td>";

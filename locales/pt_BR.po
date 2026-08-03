@@ -218,3 +218,15 @@ msgstr "Necessário para localizar contatos por número de telefone e para envia
 
 msgid "Digisac connection (service) ID is not configured."
 msgstr "O ID da conexão (service) do Digisac não está configurado."
+
+msgid "No tickets found for this contact."
+msgstr "Nenhum chamado encontrado para este contato."
+
+msgid "Embed secret"
+msgstr "Segredo do embed"
+
+msgid "Sidebar embed URL to register in Digisac"
+msgstr "URL da barra lateral a cadastrar no Digisac"
+
+msgid "Register this URL under Digisac's \"Contato - barra lateral\" (Contact - sidebar) integration to show the contact GLPI tickets next to the conversation."
+msgstr "Cadastre esta URL na integração \"Contato - barra lateral\" do Digisac para mostrar os chamados do GLPI do contato ao lado da conversa."

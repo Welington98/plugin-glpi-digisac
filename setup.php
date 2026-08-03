@@ -17,6 +17,8 @@ use GlpiPlugin\Digisac\Contact;
 use GlpiPlugin\Digisac\Conversation;
 use GlpiPlugin\Digisac\Message;
 use GlpiPlugin\Digisac\Sync\OutboundNotifier;
+use Glpi\Http\Firewall;
+use Glpi\Http\SessionManager;
 use Glpi\Plugin\Hooks;
 
 define('PLUGIN_DIGISAC_VERSION', '0.2.0');
@@ -32,6 +34,28 @@ function plugin_init_digisac()
     global $PLUGIN_HOOKS;
 
     $PLUGIN_HOOKS['csrf_compliant']['digisac'] = true;
+
+    // Both endpoints authenticate the caller themselves (a shared secret in
+    // the request, checked in PHP - see ajax/webhook.php/PayloadValidator
+    // and front/embed_contact.php) instead of a GLPI session, since neither
+    // caller (Digisac's webhook delivery, Digisac's own embedded iframe)
+    // ever has one. Without this, GLPI 11's Firewall defaults every legacy
+    // plugin script to requiring a logged-in session and rejects them with
+    // 403/redirect-to-login before our own code ever runs.
+    Firewall::addPluginStrategyForLegacyScripts(
+        'digisac',
+        '#^/(ajax/webhook\.php|front/embed_contact\.php)$#',
+        Firewall::STRATEGY_NO_CHECK
+    );
+    // Also skips the separate CSRF-token check applied to POST requests
+    // (CheckCsrfListener) and avoids starting/writing a session cookie for
+    // these anonymous callers - without it, ajax/webhook.php's POST from
+    // Digisac's servers is rejected before WebhookController ever runs,
+    // regardless of the Firewall strategy above.
+    SessionManager::registerPluginStatelessPath(
+        'digisac',
+        '#^/(ajax/webhook\.php|front/embed_contact\.php)$#'
+    );
 
     if (!Plugin::isPluginActive('digisac')) {
         return;

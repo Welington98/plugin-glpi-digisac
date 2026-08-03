@@ -28,6 +28,11 @@ class Contact extends CommonDBTM
         return _n('Digisac contact', 'Digisac contacts', $nb, 'digisac');
     }
 
+    public static function getIcon()
+    {
+        return 'ti ti-address-book';
+    }
+
     public static function getByDigisacContactId(string $digisacContactId): ?array
     {
         global $DB;

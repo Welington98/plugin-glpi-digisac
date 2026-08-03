@@ -33,6 +33,11 @@ class Message extends CommonDBTM
         return _n('Digisac message', 'Digisac messages', $nb, 'digisac');
     }
 
+    public static function getIcon()
+    {
+        return 'ti ti-message-circle';
+    }
+
     /**
      * @return bool true if a message with this Digisac id was already
      *              recorded (inbound duplicate, or an outbound echo).

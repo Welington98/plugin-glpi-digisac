@@ -1,0 +1,159 @@
+<?php
+
+/**
+ * Public, session-less page meant to be loaded inside an iframe by Digisac's
+ * own "Contato - barra lateral" integration (Setup > Integrações on the
+ * Digisac side), showing this contact's GLPI tickets next to the
+ * conversation. Digisac substitutes {{contactId}} with the real Digisac
+ * contact id before loading the URL - see front/config.php for the exact
+ * URL template to register there.
+ *
+ * Not GLPI-session authenticated (the operator's browser has no GLPI
+ * session): guarded by a shared secret in the query string, same model as
+ * ajax/webhook.php's webhook_secret. Read-only - lists tickets only, never
+ * creates or modifies anything.
+ */
+
+use GlpiPlugin\Digisac\Client\DigisacApiException;
+use GlpiPlugin\Digisac\Client\DigisacClient;
+use GlpiPlugin\Digisac\Config;
+use GlpiPlugin\Digisac\Contact;
+use GlpiPlugin\Digisac\Conversation;
+use GlpiPlugin\Digisac\Sync\ContactMatcher;
+
+include('../../../inc/includes.php');
+
+$config = Config::getConfig();
+$secret = $_GET['secret'] ?? '';
+if ($config['embed_secret'] === '' || !hash_equals($config['embed_secret'], $secret)) {
+    http_response_code(403);
+    exit;
+}
+
+$digisacContactId = $_GET['contact_id'] ?? '';
+
+// Removes GLPI's normal X-Frame-Options: SAMEORIGIN (Html::includeHeader()),
+// which would otherwise block Digisac (a different origin) from framing
+// this page. Documented by GLPI core as the sanctioned mechanism for
+// exactly this use case (@since 10.0.7).
+Html::zeroSecurityIframedHeader(__('Digisac', 'digisac'));
+
+$conversations = $digisacContactId !== '' ? Conversation::getAllByContactId($digisacContactId) : [];
+$contactCache = $digisacContactId !== '' ? Contact::getByDigisacContactId($digisacContactId) : null;
+$contactName = $conversations[0]['contact_name'] ?? null;
+
+// Who is this, in GLPI? Every Conversation/Contact row already carries the
+// matched users_id (set by ContactMatcher when the contact first messaged
+// in, or by OutboundNotifier's phone lookup on outbound-only tickets) - no
+// need to search again.
+$usersId = 0;
+foreach ($conversations as $conversation) {
+    if (!empty($conversation['users_id'])) {
+        $usersId = (int) $conversation['users_id'];
+        break;
+    }
+}
+if ($usersId === 0 && $contactCache !== null && !empty($contactCache['users_id'])) {
+    $usersId = (int) $contactCache['users_id'];
+}
+
+// Cold contact: never interacted with this plugin before (no Conversation,
+// no Contact cache) - look their phone number up live from Digisac and try
+// to match it to a GLPI user, same logic used for inbound messages. This
+// also caches the result (ContactMatcher::match() writes to Contact), so
+// this live API call only happens once per contact.
+if ($usersId === 0 && $conversations === [] && $contactCache === null && $digisacContactId !== '') {
+    try {
+        $client = new DigisacClient($config['api_base_url'], $config['api_token']);
+        $digisacContact = $client->getContact($digisacContactId);
+        $phone = $digisacContact['data']['number'] ?? $digisacContact['number'] ?? null;
+        $contactName = $digisacContact['name'] ?? $contactName;
+
+        $match = (new ContactMatcher())->match($digisacContactId, $phone, null);
+        if (!empty($match['users_id'])) {
+            $usersId = (int) $match['users_id'];
+        }
+    } catch (DigisacApiException $e) {
+        // Digisac unreachable/misconfigured: fall through with no match -
+        // the page still renders, just finds nothing.
+    }
+}
+
+// A matched user's own requested tickets are a superset of whatever
+// Conversation rows exist (every ticket TicketCreator/OutboundNotifier
+// creates already sets that same user as requester) and also picks up
+// tickets that never involved Digisac at all (opened by phone, or manually
+// by an agent) - which is the whole point of resolving $usersId above.
+$ticketIds = [];
+if ($usersId > 0) {
+    global $DB;
+    $iterator = $DB->request([
+        'SELECT'     => ['glpi_tickets.id'],
+        'FROM'       => 'glpi_tickets_users',
+        'INNER JOIN' => [
+            'glpi_tickets' => [
+                'ON' => ['glpi_tickets_users' => 'tickets_id', 'glpi_tickets' => 'id'],
+            ],
+        ],
+        'WHERE' => [
+            'glpi_tickets_users.users_id' => $usersId,
+            'glpi_tickets_users.type'     => CommonITILActor::REQUESTER,
+        ],
+        'ORDER' => 'glpi_tickets.date_mod DESC',
+        'LIMIT' => 15,
+    ]);
+    foreach ($iterator as $row) {
+        $ticketIds[] = (int) $row['id'];
+    }
+} else {
+    // No matched GLPI user (anonymous requester, e.g. auto_create_user is
+    // off): fall back to whatever tickets were directly linked via Digisac.
+    foreach ($conversations as $conversation) {
+        $ticketIds[] = (int) $conversation['tickets_id'];
+    }
+    $ticketIds = array_unique($ticketIds);
+}
+
+$urlBase = trim($CFG_GLPI['url_base'] ?? '', '/');
+
+echo "<style>
+body { font-family: sans-serif; font-size: 13px; margin: 0; padding: 12px; }
+h3 { margin: 0 0 8px; font-size: 14px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 8px 0; border-bottom: 1px solid #eee; }
+a { color: #1259a4; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; color: #fff; background: #6c757d; }
+.date { color: #777; font-size: 11px; }
+.empty { color: #777; }
+</style>";
+
+echo "<h3>" . Html::entities_deep($contactName ?? __('Digisac', 'digisac')) . "</h3>";
+
+if (empty($ticketIds)) {
+    echo "<p class='empty'>" . __('No tickets found for this contact.', 'digisac') . "</p>";
+} else {
+    echo "<ul>";
+    foreach ($ticketIds as $ticketId) {
+        $ticket = new Ticket();
+        if (!$ticket->getFromDB($ticketId)) {
+            continue;
+        }
+
+        $statusLabel = Ticket::getStatus($ticket->fields['status']);
+        $ticketUrl = "{$urlBase}/front/ticket.form.php?id=" . (int) $ticket->getID();
+
+        echo "<li>";
+        echo "<a href='" . Html::entities_deep($ticketUrl) . "' target='_blank' rel='noopener'>#"
+            . (int) $ticket->getID() . " - " . Html::entities_deep($ticket->fields['name'] ?? '') . "</a><br>";
+        echo "<span class='badge'>" . Html::entities_deep($statusLabel) . "</span> ";
+        echo "<span class='date'>" . Html::convDateTime($ticket->fields['date_mod']) . "</span>";
+        echo "</li>";
+    }
+    echo "</ul>";
+}
+
+// Plain close instead of Html::popFooter(): this page has no rich-text
+// editor, uploads, or toasts, so there's no need for GLPI's full client JS
+// bundle (~15 scripts) inside what's meant to be a small sidebar iframe.
+echo "</div></body></html>";

@@ -32,6 +32,7 @@ function plugin_digisac_install()
             `api_token` text DEFAULT NULL,
             `service_id` varchar(64) DEFAULT NULL,
             `webhook_secret` text DEFAULT NULL,
+            `embed_secret` text DEFAULT NULL,
             `default_entities_id` int {$default_key_sign} NOT NULL DEFAULT 0,
             `default_itilcategories_id` int {$default_key_sign} NOT NULL DEFAULT 0,
             `default_type` tinyint NOT NULL DEFAULT 1,
@@ -77,6 +78,16 @@ function plugin_digisac_install()
                 'glpi_plugin_digisac_configs',
                 'service_id',
                 'varchar(64) DEFAULT NULL'
+            );
+        }
+        // Upgrade path for installs predating the embedded sidebar view
+        // (front/embed_contact.php) - guards that public, session-less
+        // endpoint the same way webhook_secret guards ajax/webhook.php.
+        if (!$DB->fieldExists('glpi_plugin_digisac_configs', 'embed_secret')) {
+            $migration->addField(
+                'glpi_plugin_digisac_configs',
+                'embed_secret',
+                'text DEFAULT NULL'
             );
         }
     }
