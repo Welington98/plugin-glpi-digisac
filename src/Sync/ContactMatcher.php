@@ -14,7 +14,13 @@ use User;
 class ContactMatcher
 {
     /**
-     * @return array{users_id:int, match_method:string, entities_id_override:?int, itilcategories_id_override:?int, users_entities_id:?int}
+     * @return array{
+     *   users_id:int,
+     *   match_method:string,
+     *   entities_id_override:?int,
+     *   itilcategories_id_override:?int,
+     *   users_entities_id:?int,
+     * }
      */
     public function match(string $digisacContactId, ?string $phone, ?string $email): array
     {

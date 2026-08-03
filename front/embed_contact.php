@@ -123,7 +123,10 @@ ul { list-style: none; margin: 0; padding: 0; }
 li { padding: 8px 0; border-bottom: 1px solid #eee; }
 a { color: #1259a4; text-decoration: none; }
 a:hover { text-decoration: underline; }
-.badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; color: #fff; background: #6c757d; }
+.badge {
+    display: inline-block; padding: 1px 6px; border-radius: 3px;
+    font-size: 11px; color: #fff; background: #6c757d;
+}
 .date { color: #777; font-size: 11px; }
 .empty { color: #777; }
 </style>";

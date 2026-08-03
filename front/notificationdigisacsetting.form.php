@@ -39,7 +39,11 @@ if (!empty($_POST['test_send'])) {
             // No existing Digisac contact for this number yet (it never
             // messaged this connection before) - send straight by phone
             // number instead of failing the test.
-            $client->sendTextMessageToNumber($config['service_id'], $phone, __('Digisac test message from GLPI.', 'digisac'));
+            $client->sendTextMessageToNumber(
+                $config['service_id'],
+                $phone,
+                __('Digisac test message from GLPI.', 'digisac')
+            );
         }
         Session::addMessageAfterRedirect(__('Test message sent successfully.', 'digisac'));
     } catch (DigisacApiException $e) {

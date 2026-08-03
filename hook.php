@@ -218,7 +218,8 @@ function plugin_digisac_createNotificationTemplates()
         'new'          => [
             'name'         => 'Digisac: novo chamado',
             'subject'      => __('Ticket ##ticket.id## created', 'digisac'),
-            'content_text' => "##ticket.title##\n\n##ticket.content##\n\n" . __('Track it at:', 'digisac') . " ##ticket.url##",
+            'content_text' => "##ticket.title##\n\n##ticket.content##\n\n"
+                . __('Track it at:', 'digisac') . " ##ticket.url##",
         ],
         'add_followup' => [
             'name'         => 'Digisac: novo acompanhamento',

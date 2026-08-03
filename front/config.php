@@ -64,6 +64,7 @@ echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Receive and process incoming messages', 'digisac') . "</td><td>";
 Html::showCheckbox(['name' => 'inbound_enabled', 'checked' => (bool) $config['inbound_enabled']]);
+// phpcs:ignore Generic.Files.LineLength -- translatable string, kept as a single literal for gettext
 $inboundHint = __('Turn off to use this plugin only to send GLPI notifications via WhatsApp, without creating tickets from incoming messages.', 'digisac');
 echo "<p class='b'>{$inboundHint}</p>";
 echo "</td></tr>";
@@ -79,6 +80,7 @@ echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Digisac connection (service) ID', 'digisac') . "</td><td>";
 echo Html::input('service_id', ['value' => $config['service_id'], 'size' => 60]);
+// phpcs:ignore Generic.Files.LineLength -- translatable string, kept as a single literal for gettext
 $serviceIdHint = __('Required to look up contacts by phone number and to send messages. Found in Digisac under the WhatsApp connection/channel settings.', 'digisac');
 echo "<p class='b'>{$serviceIdHint}</p>";
 echo "</td></tr>";
@@ -101,6 +103,7 @@ echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Sidebar embed URL to register in Digisac', 'digisac') . "</td><td>";
 echo Html::input('embed_url', ['value' => $embed_url, 'size' => 60, 'readonly' => 'readonly']);
+// phpcs:ignore Generic.Files.LineLength -- translatable string, kept as a single literal for gettext
 $embedUrlHint = __('Register this URL under Digisac\'s "Contato - barra lateral" (Contact - sidebar) integration to show the contact GLPI tickets next to the conversation.', 'digisac');
 echo "<p class='b'>{$embedUrlHint}</p>";
 echo "</td></tr>";
