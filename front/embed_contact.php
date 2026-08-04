@@ -4,14 +4,21 @@
  * Public, session-less page meant to be loaded inside an iframe by Digisac's
  * own "Contato - barra lateral" integration (Setup > Integrações on the
  * Digisac side), showing this contact's GLPI tickets next to the
- * conversation. Digisac substitutes {{contactId}} with the real Digisac
- * contact id before loading the URL - see front/config.php for the exact
- * URL template to register there.
+ * conversation. Digisac substitutes {{contactId}}/{{userId}} with the real
+ * Digisac contact/agent ids before loading the URL - see front/config.php
+ * for the exact URL template to register there.
  *
  * Not GLPI-session authenticated (the operator's browser has no GLPI
  * session): guarded by a shared secret in the query string, same model as
- * ajax/webhook.php's webhook_secret. Read-only - lists tickets only, never
- * creates or modifies anything.
+ * ajax/webhook.php's webhook_secret. Mostly read-only - the one write action
+ * is the manual "Criar chamado" button, shown only when the contact has no
+ * ticket at all yet.
+ *
+ * Feedback for the manual-create action is rendered inline (not via
+ * Session::addMessageAfterRedirect + redirect) because this page is loaded
+ * as a third-party iframe from Digisac's own origin - browsers increasingly
+ * block third-party cookies, so a PHP session can't be relied on to survive
+ * a redirect back into the same iframe.
  */
 
 use GlpiPlugin\Digisac\Client\DigisacApiException;
@@ -20,6 +27,7 @@ use GlpiPlugin\Digisac\Config;
 use GlpiPlugin\Digisac\Contact;
 use GlpiPlugin\Digisac\Conversation;
 use GlpiPlugin\Digisac\Sync\ContactMatcher;
+use GlpiPlugin\Digisac\Sync\TicketCreator;
 
 include('../../../inc/includes.php');
 
@@ -31,6 +39,44 @@ if ($config['embed_secret'] === '' || !hash_equals($config['embed_secret'], $sec
 }
 
 $digisacContactId = $_GET['contact_id'] ?? '';
+$digisacUserId = $_GET['user_id'] ?? '';
+
+$flashMessage = null;
+$flashIsError = false;
+
+if (isset($_POST['create_ticket']) && $digisacContactId !== '') {
+    $description = trim($_POST['description'] ?? '');
+    if ($description === '') {
+        $flashMessage = __('Please describe the ticket before creating it.', 'digisac');
+        $flashIsError = true;
+    } elseif ($digisacUserId === '') {
+        $flashMessage = __('Could not identify the Digisac agent (missing user_id).', 'digisac');
+        $flashIsError = true;
+    } else {
+        try {
+            $client = new DigisacClient($config['api_base_url'], $config['api_token']);
+            $digisacContact = $client->getContact($digisacContactId);
+            $phone = $digisacContact['data']['number'] ?? $digisacContact['number'] ?? null;
+            $name = $digisacContact['name'] ?? null;
+            $connectionId = $digisacContact['serviceId'] ?? $config['service_id'];
+
+            $ticketsId = (new TicketCreator(new ContactMatcher()))->createManualTicket(
+                $digisacContactId,
+                $description,
+                $phone,
+                null,
+                $name,
+                $connectionId,
+                $digisacUserId
+            );
+
+            $flashMessage = sprintf(__('Ticket #%d created.', 'digisac'), $ticketsId);
+        } catch (DigisacApiException $e) {
+            $flashMessage = sprintf(__('Digisac API error: %s', 'digisac'), $e->getMessage());
+            $flashIsError = true;
+        }
+    }
+}
 
 // Removes GLPI's normal X-Frame-Options: SAMEORIGIN (Html::includeHeader()),
 // which would otherwise block Digisac (a different origin) from framing
@@ -129,12 +175,29 @@ a:hover { text-decoration: underline; }
 }
 .date { color: #777; font-size: 11px; }
 .empty { color: #777; }
+.flash { padding: 6px 8px; border-radius: 3px; margin-bottom: 10px; }
+.flash-ok { background: #d4edda; color: #155724; }
+.flash-error { background: #f8d7da; color: #721c24; }
+textarea { width: 100%; box-sizing: border-box; }
 </style>";
 
 echo "<h3>" . Html::entities_deep($contactName ?? __('Digisac', 'digisac')) . "</h3>";
 
+if ($flashMessage !== null) {
+    $flashClass = $flashIsError ? 'flash-error' : 'flash-ok';
+    echo "<div class='flash {$flashClass}'>" . Html::entities_deep($flashMessage) . "</div>";
+}
+
 if (empty($ticketIds)) {
     echo "<p class='empty'>" . __('No tickets found for this contact.', 'digisac') . "</p>";
+
+    $formAction = "{$urlBase}/plugins/digisac/front/embed_contact.php?secret=" . urlencode($secret)
+        . "&contact_id=" . urlencode($digisacContactId) . "&user_id=" . urlencode($digisacUserId);
+    echo "<form method='post' action='" . Html::entities_deep($formAction) . "'>";
+    echo "<textarea name='description' rows='3' placeholder='"
+        . Html::entities_deep(__('Describe the ticket...', 'digisac')) . "'></textarea>";
+    echo "<button type='submit' name='create_ticket' value='1'>" . __('Create ticket', 'digisac') . "</button>";
+    echo "</form>";
 } else {
     echo "<ul>";
     foreach ($ticketIds as $ticketId) {

@@ -230,3 +230,33 @@ msgstr "URL da barra lateral a cadastrar no Digisac"
 
 msgid "Register this URL under Digisac's \"Contato - barra lateral\" (Contact - sidebar) integration to show the contact GLPI tickets next to the conversation."
 msgstr "Cadastre esta URL na integração \"Contato - barra lateral\" do Digisac para mostrar os chamados do GLPI do contato ao lado da conversa."
+
+msgid "Manually opened from the Digisac sidebar by agent ID %s."
+msgstr "Aberto manualmente pela barra lateral do Digisac pelo atendente ID %s."
+
+msgid "Filter automatic ticket creation by department"
+msgstr "Filtrar criação automática de chamados por departamento"
+
+msgid "When enabled, only messages from the departments selected below automatically create a ticket. Others can still be created manually from the sidebar embed."
+msgstr "Quando ativado, só mensagens dos departamentos selecionados abaixo criam chamado automaticamente. Os demais ainda podem ser criados manualmente pela barra lateral."
+
+msgid "Could not load departments from Digisac. Save your API settings first."
+msgstr "Não foi possível carregar os departamentos do Digisac. Salve as configurações da API primeiro."
+
+msgid "Please describe the ticket before creating it."
+msgstr "Descreva o chamado antes de criá-lo."
+
+msgid "Could not identify the Digisac agent (missing user_id)."
+msgstr "Não foi possível identificar o atendente do Digisac (user_id ausente)."
+
+msgid "Ticket #%d created."
+msgstr "Chamado #%d criado."
+
+msgid "Digisac API error: %s"
+msgstr "Erro na API do Digisac: %s"
+
+msgid "Describe the ticket..."
+msgstr "Descreva o chamado..."
+
+msgid "Create ticket"
+msgstr "Criar chamado"

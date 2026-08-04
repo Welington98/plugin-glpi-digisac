@@ -8,6 +8,7 @@ use GlpiPlugin\Digisac\Conversation;
 use GlpiPlugin\Digisac\Message;
 use ITILFollowup;
 use Ticket;
+use Toolbox;
 
 /**
  * Creates a GLPI Ticket (or adds a followup to an already open conversation)
@@ -35,6 +36,7 @@ class TicketCreator
      *   phone:?string,
      *   email:?string,
      *   contact_name:?string,
+     *   digisac_department_id:?string,
      *   text:string,
      * } $normalized
      */
@@ -47,7 +49,57 @@ class TicketCreator
             return;
         }
 
+        $config = Config::getConfig();
+        if (
+            $config['department_filter_enabled']
+            && !in_array($normalized['digisac_department_id'] ?? null, $config['allowed_department_ids'], true)
+        ) {
+            // Department not on the allow-list (or Digisac didn't tell us
+            // which department this message belongs to): don't auto-create
+            // a ticket. Nothing is persisted here on purpose - a technician
+            // can still open one manually from the sidebar embed
+            // (front/embed_contact.php), which resolves the contact fresh
+            // from the Digisac API rather than from our own tables.
+            Toolbox::logInFile(
+                'digisac',
+                sprintf(
+                    "Skipped auto ticket creation for contact %s: department %s not allowed\n",
+                    $normalized['digisac_contact_id'],
+                    $normalized['digisac_department_id'] ?? 'unknown'
+                )
+            );
+            return;
+        }
+
         $this->createTicket($normalized);
+    }
+
+    /**
+     * Creates a ticket directly from the sidebar embed's manual "Criar
+     * chamado" button (front/embed_contact.php), bypassing the department
+     * filter entirely - a technician explicitly asking for it is the
+     * override. Unlike handleIncomingMessage(), there's no real Digisac
+     * message behind this, so no Message row is logged.
+     *
+     * @return int The new ticket's id.
+     */
+    public function createManualTicket(
+        string $digisacContactId,
+        string $text,
+        ?string $phone,
+        ?string $email,
+        ?string $contactName,
+        ?string $connectionId,
+        string $openedByDigisacUserId
+    ): int {
+        return $this->createTicket([
+            'digisac_contact_id'    => $digisacContactId,
+            'digisac_connection_id' => $connectionId,
+            'phone'                 => $phone,
+            'email'                 => $email,
+            'contact_name'          => $contactName,
+            'text'                  => $text,
+        ], $openedByDigisacUserId);
     }
 
     private function appendFollowup(array $conversation, array $normalized): void
@@ -69,7 +121,7 @@ class TicketCreator
         $this->touchConversation((int) $conversation['id']);
     }
 
-    private function createTicket(array $normalized): void
+    private function createTicket(array $normalized, ?string $openedByDigisacUserId = null): int
     {
         $config = Config::getConfig();
         $match = $this->matcher->match(
@@ -94,12 +146,20 @@ class TicketCreator
         $entitiesId = $match['entities_id_override'] ?? $match['users_entities_id'] ?? $config['default_entities_id'];
         $itilcategoriesId = $match['itilcategories_id_override'] ?? $config['default_itilcategories_id'];
 
+        $content = $normalized['text'];
+        if ($openedByDigisacUserId !== null) {
+            $content .= "\n\n" . sprintf(
+                __('Manually opened from the Digisac sidebar by agent ID %s.', 'digisac'),
+                $openedByDigisacUserId
+            );
+        }
+
         self::$creating = true;
 
         $ticket = new Ticket();
         $ticketsId = $ticket->add([
             'name'              => mb_strimwidth($normalized['text'], 0, 100, '...'),
-            'content'           => $normalized['text'],
+            'content'           => $content,
             'entities_id'       => $entitiesId,
             'itilcategories_id' => $itilcategoriesId,
             'type'              => $config['default_type'],
@@ -110,18 +170,25 @@ class TicketCreator
 
         $conversationEntity = new Conversation();
         $conversationId = $conversationEntity->add([
-            'tickets_id'            => $ticketsId,
-            'digisac_contact_id'    => $normalized['digisac_contact_id'],
-            'digisac_connection_id' => $normalized['digisac_connection_id'] ?? null,
-            'phone_number'          => $normalized['phone'] ?? null,
-            'contact_name'          => $normalized['contact_name'] ?? null,
-            'users_id'              => $match['users_id'],
-            'status'                => Conversation::STATUS_OPEN,
-            'entities_id'           => $entitiesId,
-            'last_message_at'       => date('Y-m-d H:i:s'),
+            'tickets_id'                => $ticketsId,
+            'digisac_contact_id'        => $normalized['digisac_contact_id'],
+            'digisac_connection_id'     => $normalized['digisac_connection_id'] ?? null,
+            'phone_number'              => $normalized['phone'] ?? null,
+            'contact_name'              => $normalized['contact_name'] ?? null,
+            'users_id'                  => $match['users_id'],
+            'status'                    => Conversation::STATUS_OPEN,
+            'entities_id'               => $entitiesId,
+            'opened_by_digisac_user_id' => $openedByDigisacUserId,
+            'last_message_at'           => date('Y-m-d H:i:s'),
         ]);
 
-        $this->logMessage((int) $conversationId, $normalized, Ticket::class, (int) $ticketsId);
+        // No Message row for manually-created tickets: there's no real
+        // Digisac message behind them, just an agent-typed description.
+        if (isset($normalized['digisac_message_id'])) {
+            $this->logMessage((int) $conversationId, $normalized, Ticket::class, (int) $ticketsId);
+        }
+
+        return (int) $ticketsId;
     }
 
     private function logMessage(int $conversationId, array $normalized, string $itemtype, int $itemsId): void

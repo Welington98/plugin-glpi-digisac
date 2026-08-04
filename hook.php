@@ -33,6 +33,8 @@ function plugin_digisac_install()
             `service_id` varchar(64) DEFAULT NULL,
             `webhook_secret` text DEFAULT NULL,
             `embed_secret` text DEFAULT NULL,
+            `department_filter_enabled` tinyint NOT NULL DEFAULT 0,
+            `allowed_department_ids` text DEFAULT NULL,
             `default_entities_id` int {$default_key_sign} NOT NULL DEFAULT 0,
             `default_itilcategories_id` int {$default_key_sign} NOT NULL DEFAULT 0,
             `default_type` tinyint NOT NULL DEFAULT 1,
@@ -90,6 +92,22 @@ function plugin_digisac_install()
                 'text DEFAULT NULL'
             );
         }
+        // Upgrade path for installs predating the optional per-department
+        // filter on automatic ticket creation.
+        if (!$DB->fieldExists('glpi_plugin_digisac_configs', 'department_filter_enabled')) {
+            $migration->addField(
+                'glpi_plugin_digisac_configs',
+                'department_filter_enabled',
+                'tinyint NOT NULL DEFAULT 0'
+            );
+        }
+        if (!$DB->fieldExists('glpi_plugin_digisac_configs', 'allowed_department_ids')) {
+            $migration->addField(
+                'glpi_plugin_digisac_configs',
+                'allowed_department_ids',
+                'text DEFAULT NULL'
+            );
+        }
     }
 
     if (!$DB->tableExists('glpi_plugin_digisac_conversations')) {
@@ -104,6 +122,7 @@ function plugin_digisac_install()
             `users_id` int {$default_key_sign} NOT NULL DEFAULT 0,
             `status` varchar(20) NOT NULL DEFAULT 'open',
             `entities_id` int {$default_key_sign} NOT NULL DEFAULT 0,
+            `opened_by_digisac_user_id` varchar(64) DEFAULT NULL,
             `last_message_at` timestamp NULL DEFAULT NULL,
             `date_creation` timestamp NULL DEFAULT NULL,
             `date_mod` timestamp NULL DEFAULT NULL,
@@ -113,6 +132,17 @@ function plugin_digisac_install()
             KEY `phone_number` (`phone_number`)
         ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation} ROW_FORMAT=DYNAMIC";
         $DB->doQuery($query) or die($DB->error());
+    } else {
+        // Upgrade path for installs predating the manual "create ticket"
+        // button on the sidebar embed (front/embed_contact.php) - NULL means
+        // the ticket was created by the normal automatic/inbound flow.
+        if (!$DB->fieldExists('glpi_plugin_digisac_conversations', 'opened_by_digisac_user_id')) {
+            $migration->addField(
+                'glpi_plugin_digisac_conversations',
+                'opened_by_digisac_user_id',
+                'varchar(64) DEFAULT NULL'
+            );
+        }
     }
 
     if (!$DB->tableExists('glpi_plugin_digisac_messages')) {

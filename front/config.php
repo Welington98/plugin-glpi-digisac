@@ -4,6 +4,8 @@
  * Digisac plugin - configuration page.
  */
 
+use GlpiPlugin\Digisac\Client\DigisacApiException;
+use GlpiPlugin\Digisac\Client\DigisacClient;
 use GlpiPlugin\Digisac\Config;
 
 include('../../../inc/includes.php');
@@ -26,12 +28,26 @@ if (isset($_POST['update'])) {
         // token on every unrelated settings save.
         unset($input['api_token']);
     }
-    $input['is_active'] = isset($_POST['is_active']) ? 1 : 0;
-    $input['inbound_enabled'] = isset($_POST['inbound_enabled']) ? 1 : 0;
-    $input['auto_create_user'] = isset($_POST['auto_create_user']) ? 1 : 0;
-    $input['notify_on_create'] = isset($_POST['notify_on_create']) ? 1 : 0;
-    $input['notify_on_followup'] = isset($_POST['notify_on_followup']) ? 1 : 0;
-    $input['notify_on_solve'] = isset($_POST['notify_on_solve']) ? 1 : 0;
+    // Html::showCheckbox() always emits a same-name hidden "0" fallback
+    // ahead of the actual checkbox, so isset($_POST[...]) is always true
+    // whether checked or not - the checkbox's own value only shows up if
+    // it was checked (the browser omits unchecked checkboxes), and PHP
+    // keeps the last of two same-name fields, so $_POST[...] itself already
+    // holds the correct "0"/"1" string. Check its value, not just isset().
+    $input['is_active'] = !empty($_POST['is_active']) ? 1 : 0;
+    $input['inbound_enabled'] = !empty($_POST['inbound_enabled']) ? 1 : 0;
+    $input['department_filter_enabled'] = !empty($_POST['department_filter_enabled']) ? 1 : 0;
+    // Dropdown::showFromArray(..., ['multiple' => true]) emits a same-name
+    // hidden "" fallback ahead of the <select multiple>, same trick as
+    // checkboxes above - when nothing is selected, $_POST[...] is the
+    // string "" rather than an array, so it must be normalized here too.
+    $input['allowed_department_ids'] = is_array($_POST['allowed_department_ids'] ?? null)
+        ? $_POST['allowed_department_ids']
+        : [];
+    $input['auto_create_user'] = !empty($_POST['auto_create_user']) ? 1 : 0;
+    $input['notify_on_create'] = !empty($_POST['notify_on_create']) ? 1 : 0;
+    $input['notify_on_followup'] = !empty($_POST['notify_on_followup']) ? 1 : 0;
+    $input['notify_on_solve'] = !empty($_POST['notify_on_solve']) ? 1 : 0;
 
     if (!empty($input['id'])) {
         $config->update($input);
@@ -46,7 +62,7 @@ if (isset($_POST['update'])) {
 $config = Config::getConfig();
 $webhook_url = trim($CFG_GLPI['url_base'] ?? '', '/') . '/plugins/digisac/ajax/webhook.php';
 $embed_url = trim($CFG_GLPI['url_base'] ?? '', '/') . '/plugins/digisac/front/embed_contact.php?secret='
-    . $config['embed_secret'] . '&contact_id={{contactId}}';
+    . $config['embed_secret'] . '&contact_id={{contactId}}&user_id={{userId}}';
 
 echo "<div class='center'>";
 // $_SERVER['PHP_SELF'] resolves to the wrong path under GLPI 11's
@@ -83,6 +99,44 @@ echo Html::input('service_id', ['value' => $config['service_id'], 'size' => 60])
 // phpcs:ignore Generic.Files.LineLength -- translatable string, kept as a single literal for gettext
 $serviceIdHint = __('Required to look up contacts by phone number and to send messages. Found in Digisac under the WhatsApp connection/channel settings.', 'digisac');
 echo "<p class='b'>{$serviceIdHint}</p>";
+echo "</td></tr>";
+
+echo "<tr class='tab_bg_1'><td>" . __('Filter automatic ticket creation by department', 'digisac') . "</td><td>";
+Html::showCheckbox([
+    'name'    => 'department_filter_enabled',
+    'checked' => (bool) $config['department_filter_enabled'],
+]);
+// phpcs:ignore Generic.Files.LineLength -- translatable string, kept as a single literal for gettext
+$departmentFilterHint = __('When enabled, only messages from the departments selected below automatically create a ticket. Others can still be created manually from the sidebar embed.', 'digisac');
+echo "<p class='b'>{$departmentFilterHint}</p>";
+
+try {
+    $client = new DigisacClient($config['api_base_url'], $config['api_token']);
+    $departments = $client->getDepartments();
+    $departments = $departments['data'] ?? $departments;
+} catch (DigisacApiException $e) {
+    $departments = [];
+}
+
+if (empty($departments)) {
+    // phpcs:ignore Generic.Files.LineLength -- translatable string, kept as a single literal for gettext
+    echo "<p class='b'>" . __('Could not load departments from Digisac. Save your API settings first.', 'digisac') . "</p>";
+} else {
+    $departmentOptions = [];
+    foreach ($departments as $department) {
+        $departmentId = $department['id'] ?? $department['departmentId'] ?? null;
+        if ($departmentId === null) {
+            continue;
+        }
+        $departmentOptions[$departmentId] = $department['name'] ?? $department['departmentName'] ?? $departmentId;
+    }
+
+    Dropdown::showFromArray('allowed_department_ids', $departmentOptions, [
+        'values'   => $config['allowed_department_ids'],
+        'multiple' => true,
+        'width'    => '100%',
+    ]);
+}
 echo "</td></tr>";
 
 echo "<tr class='tab_bg_1'><td>" . __('Webhook secret', 'digisac') . "</td><td>";
