@@ -49,6 +49,20 @@ class DigisacClient
     }
 
     /**
+     * List of departments for the account (id + name), used to populate the
+     * department filter checkboxes in front/config.php. Undocumented
+     * endpoint (not in Digisac's public API reference, which only lists a
+     * real-time summary without ids at /api/v1/now/departments-resume) but
+     * confirmed live: follows the same REST convention as /api/v1/contacts
+     * and returns ids matching the department ids seen on ticket/message
+     * payloads elsewhere in this class.
+     */
+    public function getDepartments(): array
+    {
+        return $this->request('GET', '/api/v1/departments');
+    }
+
+    /**
      * Digisac's contact search is scoped to a WhatsApp connection
      * ("serviceId") and uses a Sequelize-style filter, not a plain "number"
      * query param - confirmed against Digisac's own API reference

@@ -105,6 +105,8 @@ class Config extends CommonDBTM
         $config['api_token'] = Secret::decrypt($config['api_token'] ?? null);
         $config['webhook_secret'] = Secret::decrypt($config['webhook_secret'] ?? null);
         $config['embed_secret'] = Secret::decrypt($config['embed_secret'] ?? null);
+        $decodedDepartments = json_decode($config['allowed_department_ids'] ?? '', true);
+        $config['allowed_department_ids'] = is_array($decodedDepartments) ? $decodedDepartments : [];
 
         return $config;
     }
@@ -121,6 +123,8 @@ class Config extends CommonDBTM
             'service_id'                  => '',
             'webhook_secret'              => '',
             'embed_secret'                => '',
+            'department_filter_enabled'   => 0,
+            'allowed_department_ids'      => [],
             'default_entities_id'         => 0,
             'default_itilcategories_id'   => 0,
             'default_type'                => 1,
@@ -160,6 +164,10 @@ class Config extends CommonDBTM
                 ERROR
             );
             return false;
+        }
+
+        if (isset($input['allowed_department_ids']) && is_array($input['allowed_department_ids'])) {
+            $input['allowed_department_ids'] = json_encode(array_values($input['allowed_department_ids']));
         }
 
         return $this->encryptSecrets($input);

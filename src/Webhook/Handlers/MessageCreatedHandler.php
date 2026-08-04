@@ -53,6 +53,10 @@ class MessageCreatedHandler
             ),
             'email'                 => $this->extractString($payload, ['data.contact.email', 'contact.email']),
             'contact_name'          => $this->extractString($payload, ['data.contact.name', 'contact.name']),
+            'digisac_department_id' => $this->extractString(
+                $payload,
+                ['data.ticketDepartmentId', 'data.departmentId', 'data.ticket.departmentId']
+            ),
             'text'                  => $text,
             'raw_payload'           => $rawBody,
         ]);
