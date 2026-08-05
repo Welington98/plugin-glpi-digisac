@@ -28,6 +28,11 @@ class Config extends CommonDBTM
         return __('Digisac configuration', 'digisac');
     }
 
+    public static function getIcon()
+    {
+        return 'ti ti-settings';
+    }
+
     public static function canCreate(): bool
     {
         return static::canUpdate();
