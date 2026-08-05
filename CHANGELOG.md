@@ -1,3 +1,10 @@
+## [1.0.1](https://github.com/Welington98/plugin-glpi-digisac/compare/v1.0.0...v1.0.1) (2026-08-05)
+
+
+### Bug Fixes
+
+* add missing icons on Ticket "Digisac" tab and Profile "Digisac" tab ([d1bb3fc](https://github.com/Welington98/plugin-glpi-digisac/commit/d1bb3fcdf63284ee1cdeb6b532137ad4e686a4a7))
+
 # 1.0.0 (2026-08-04)
 
 
