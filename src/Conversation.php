@@ -29,6 +29,11 @@ class Conversation extends CommonDBTM
         return _n('Digisac conversation', 'Digisac conversations', $nb, 'digisac');
     }
 
+    public static function getIcon()
+    {
+        return 'ti ti-brand-whatsapp';
+    }
+
     public static function getByTicketId(int $ticketsId): ?array
     {
         global $DB;
